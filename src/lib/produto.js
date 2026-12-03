@@ -11,6 +11,22 @@ function eanValido(c) {
   return (10 - (soma % 10)) % 10 === Number(t[t.length - 1]);
 }
 
+// UPC-E (8 dígitos, começa com 0 ou 1) é a forma curta do UPC-A: o leitor entrega o curto e a conferência de
+// EAN-8 recusava. Devolve o UPC-A de 12 dígitos (com dígito válido) ou null.
+function expandirUpcE(c) {
+  const t = String(c || "");
+  if (!/^[01]\d{7}$/.test(t)) return null;
+  const ns = t[0], d = t.slice(1, 7), dv = t[7];
+  const u = d[5];
+  let corpo;
+  if (u === "0" || u === "1" || u === "2") corpo = ns + d[0] + d[1] + u + "0000" + d[2] + d[3] + d[4];
+  else if (u === "3") corpo = ns + d[0] + d[1] + d[2] + "00000" + d[3] + d[4];
+  else if (u === "4") corpo = ns + d[0] + d[1] + d[2] + d[3] + "00000" + d[4];
+  else corpo = ns + d[0] + d[1] + d[2] + d[3] + d[4] + "0000" + u;
+  const r = corpo + dv;
+  return eanValido(r) ? r : null;
+}
+
 // Desvincular o Telegram: a função remove (com a permissão do banco) e o bot AVISA no Telegram que foi desvinculado
 async function removerTelegramComAviso(alvo) {
   const { data, error } = await supabase.functions.invoke("telegram-desvincular", { body: alvo || {} });
@@ -29,4 +45,4 @@ const limiteSomaLote = (q) => Math.max(10, Math.ceil((Number(q) || 0) * 0.5));
 function normalizarCampanha(s) { return String(s == null ? "" : s).trim(); }
 function campanhaValida(s) { return /^[0-9]{1,20}$/.test(normalizarCampanha(s)); }
 
-export { campanhaValida, normalizarCampanha, eanValido, limiteSomaLote, removerTelegramComAviso, textoLote };
+export { expandirUpcE, campanhaValida, normalizarCampanha, eanValido, limiteSomaLote, removerTelegramComAviso, textoLote };
