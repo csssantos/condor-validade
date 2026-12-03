@@ -244,7 +244,7 @@ function ScanView({ T, onDetected, onCancel, variante, ocupado, encaixar: querEn
       setTorchOn(false);
 
       if ("BarcodeDetector" in window) {
-        detectorRef.current = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] });
+        detectorRef.current = new window.BarcodeDetector({ formats: variante === "cracha" ? ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] : ["ean_13", "ean_8", "upc_a", "upc_e"] });
         clearTimeout(timeoutGeral);
         setStatus("ok");
         scanLoopNativo();
@@ -258,8 +258,9 @@ function ScanView({ T, onDetected, onCancel, variante, ocupado, encaixar: querEn
         // restringe aos formatos de código de barras de varejo (mais rápido e mais preciso que testar tudo, incl. QR)
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
           ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A,
-          ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39,
-          ZXing.BarcodeFormat.ITF
+          ZXing.BarcodeFormat.UPC_E,
+          // Code 128/39/ITF só no crachá: em produto provavelmente davam leitura falsa de um pedaço do código ("EAN inválido"); hipótese, confirmar no aparelho
+          ...(variante === "cracha" ? [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.ITF] : [])
         ]);
         hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
         const codeReader = new ZXing.BrowserMultiFormatReader(hints);
@@ -280,7 +281,7 @@ function ScanView({ T, onDetected, onCancel, variante, ocupado, encaixar: querEn
       setStatus("erro");
       setManualMode(true);
     }
-  }, [onDetected, pararTudo, scanLoopNativo, scanLoopZXing]);
+  }, [onDetected, pararTudo, scanLoopNativo, scanLoopZXing, variante]);
 
   // Único ponto que liga/desliga a câmera: roda de novo sempre que voltamos do modo manual
   // (botão "voltar pra câmera" ou "tentar novamente") ou quando a câmera frontal/traseira é trocada.
