@@ -259,7 +259,7 @@ function ScanView({ T, onDetected, onCancel, variante, ocupado, encaixar: querEn
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
           ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A,
           ZXing.BarcodeFormat.UPC_E,
-          // Code 128/39/ITF só no crachá: em produto davam leitura falsa de um pedaço do código ("EAN inválido")
+          // Code 128/39/ITF só no crachá: em produto provavelmente davam leitura falsa de um pedaço do código ("EAN inválido"); hipótese, confirmar no aparelho
           ...(variante === "cracha" ? [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.ITF] : [])
         ]);
         hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
