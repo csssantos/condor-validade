@@ -24,7 +24,7 @@ import { LOJA_ID_ATIVA, avisoFromRow, historicoFromRow, loadLocal, produtoFromRo
 import { avisarErroGravacao, erroDeRede, gravarCatalogo, gravarComFila, gravarHistorico, gravarProduto, lerFila, filaEnviando, contarFilaDaPessoa, mensagemErroGravacao, processarFila, removerProduto, definirUsuarioFila, usuarioFila, limparFilaOrfa } from "./lib/fila";
 import { PermissoesContext, formatarData, formatarDataHoraExtenso, formatarMoeda, getStatus, getTokens, precisaNotificar, sugestaoDesconto } from "./lib/formatos";
 import { chaveBaseNotif, chaveNotifItem, dispararNotificacao, inscreverPush, ehNativo, permissaoPushNativa, pedirPermissaoPushNativa, inscreverPushNativo, desinscreverPushNativo, notifDesligadas, definirNotifDesligadas, desativarPushDoAparelho, isIOS, isStandalone, planejarNotificacoes, chaveListaNotif, limparNotifDaPessoa } from "./lib/notificacoes";
-import { campanhaValida, eanValido, expandirUpcE, limiteSomaLote, normalizarCampanha, textoLote } from "./lib/produto";
+import { campanhaValida, eanValido, limiteSomaLote, normalizarCampanha, textoLote } from "./lib/produto";
 import { usarDadosGerenciais } from "./lib/relatoriosPDF";
 import { useDesktop, useTelaLarga } from "./lib/tela";
 import { CONFIG_BALANCA_PADRAO, apenasNumeros, parseCodigoBalanca, playBeep, sanitizarTexto } from "./lib/utilidades";
@@ -906,8 +906,7 @@ function AppInner() {
   }
 
   function handleBarcodeCaptured(codeRaw) {
-    let clean = apenasNumeros(codeRaw, 14);
-    if (clean.length === 8 && !eanValido(clean)) clean = expandirUpcE(clean) || clean; // UPC-E vira UPC-A
+    const clean = apenasNumeros(codeRaw, 14);
     if (clean.length < 4) {
       showToast("Código lido muito curto. Tente novamente ou digite manualmente.", "warn");
       return false; // false = recusado: a câmera continua lendo
