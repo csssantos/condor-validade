@@ -1,20 +1,44 @@
 -- REVERSÃO da Fase 1 do multirede: reexecuta as definições ORIGINAIS gravadas por supabase-multirede-fase1.sql
--- em public._multirede_defs_orig (funções e policies tocadas) e solta o que a fase criou.
--- TRAVA: só reverte com UMA rede ativa (com 2+ redes a Regional voltaria a ser global e vazaria entre redes).
--- Se um SQL antigo foi reaplicado DEPOIS da Fase 1, a cópia pode estar velha: confira o resultado com "Verificar banco".
+-- em public._multirede_defs_orig (funções e policies tocadas) e solta os gatilhos/policy que a fase criou.
+-- TRAVA: só reverte com UMA rede (com 2+ redes a Regional voltaria a ser global e vazaria entre redes).
+-- SEGURANÇA DA REVERSÃO: só restaura um objeto se ele ainda estiver EXATAMENTE como a Fase 1 o deixou (hash md5_patch).
+--   Se alguém trocou a função/policy depois (SQL legítimo posterior), ela é PULADA e listada em NOTICE: nada é desfeito em silêncio.
+--   Se um SQL antigo foi reaplicado depois da Fase 1, a cópia original pode estar velha: rode "Verificar banco" depois.
+-- RESÍDUOS que ficam de propósito (inofensivos com uma rede): tabela redes, colunas/índices/FKs rede_id e as funções
+--   rede_do_usuario, eh_dev_global, _rede_da_loja. A cópia _multirede_defs_orig NÃO é apagada (permite reverter/ensaiar de novo;
+--   para apagar depois de conferir tudo: drop table public._multirede_defs_orig;).
+-- Se esta reversão parar com erro, NADA foi alterado (transação): chame o desenvolvedor.
 begin;
 do $r$
-declare x record; n int := 0;
+declare x record; n int := 0; pulados int := 0; cur text;
 begin
-  if to_regclass('public._multirede_defs_orig') is null then raise exception 'reversão: cópia das definições originais não existe (a Fase 1 não foi aplicada?)'; end if;
-  if (select count(*) from public.redes) > 1 then raise exception 'reversão bloqueada: existe mais de uma rede'; end if;
+  if to_regclass('public._multirede_defs_orig') is null then raise exception 'reversão: cópia das definições originais não existe (a Fase 1 não foi aplicada?) — chame o desenvolvedor'; end if;
+  if (select count(*) from public.redes) > 1 then raise exception 'reversão bloqueada: existe mais de uma rede — chame o desenvolvedor'; end if;
   -- funções base primeiro (eh_gestao_global, loja_ok, loja_numero_ok), depois as demais
   for x in select * from public._multirede_defs_orig where tipo='funcao'
            order by (nome like 'eh_gestao_global%' or nome like 'loja_ok%' or nome like 'loja_numero_ok%') desc, nome
-  loop execute x.defn; n := n + 1; end loop;
+  loop
+    if to_regprocedure(x.nome) is null then
+      raise notice 'reversão: função % não existe mais — pulada', x.nome; pulados := pulados + 1; continue;
+    end if;
+    if x.md5_patch is null or md5(pg_get_functiondef(to_regprocedure(x.nome))) is distinct from x.md5_patch then
+      raise notice 'reversão: função % foi alterada depois da Fase 1 — pulada (confira à mão)', x.nome; pulados := pulados + 1; continue;
+    end if;
+    execute x.defn; n := n + 1;
+  end loop;
   for x in select * from public._multirede_defs_orig where tipo='policy' order by nome
-  loop execute x.defn; n := n + 1; end loop;
-  raise notice 'reversão: % definições restauradas', n;
+  loop
+    select md5(coalesce(p.qual,'')||'|'||coalesce(p.with_check,'')) into cur
+      from pg_policies p where p.schemaname||'.'||p.tablename||'.'||p.policyname = x.nome;
+    if cur is null then
+      raise notice 'reversão: policy % não existe mais — pulada', x.nome; pulados := pulados + 1; continue;
+    end if;
+    if x.md5_patch is null or cur is distinct from x.md5_patch then
+      raise notice 'reversão: policy % foi alterada depois da Fase 1 — pulada (confira à mão)', x.nome; pulados := pulados + 1; continue;
+    end if;
+    execute x.defn; n := n + 1;
+  end loop;
+  raise notice 'reversão: % definições restauradas, % puladas', n, pulados;
 end $r$;
 drop trigger if exists trg_a_loja_rede on public.lojas;
 drop trigger if exists trg_a_rede_loja on public.usuarios;
@@ -23,6 +47,4 @@ drop trigger if exists trg_a_rede_loja on public.convites_promotor;
 drop function if exists public._loja_rede_padrao();
 drop policy if exists redes_sel on public.redes;
 alter table public.lojas alter column rede_id drop not null;
--- colunas/índices/tabela redes ficam (inofensivos); para removê-los: drop da cópia só depois de conferir
-drop table if exists public._multirede_defs_orig;
 commit;

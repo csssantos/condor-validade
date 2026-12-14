@@ -1,7 +1,12 @@
 -- MULTIREDE FASE 1 — fundação (desenho em docs/multirede-fase1.md)
--- NÃO aplicar sem autorização do dono. Com UMA rede (Condor) o comportamento visível é idêntico ao atual.
+-- NÃO aplicar sem autorização do dono. Com UMA rede (Condor) o comportamento visível é idêntico ao atual, com UMA exceção
+-- declarada: loja_numero_ok passa a comparar o NÚMERO DA LOJA (numero_loja, ex. 79), não o número da rua (lojas.numero, ex. 669).
+-- O original nunca batia para quem não é gestão; agora o nível 3-4 acessa config_loja e o nível 5 acessa resumo_lojas_rede
+-- da PRÓPRIA loja (e só dela). É correção de bug, mas é mudança de permissão.
 -- Reversão: supabase-multirede-fase1-reverter.sql. Teste: supabase-multirede-teste-vazamento.sql.
--- ATENÇÃO: reaplicar SQL antigo (seguranca/permissoes/convite...) recria funções/policies SEM rede. Rode este de novo depois.
+-- ATENÇÃO: reaplicar SQL antigo (supabase-seguranca.sql principalmente; também permissoes/convite-editar/revisao/telegram)
+-- recria funções/policies SEM rede. Rode este de novo depois e rode "Verificar banco" (Gestão do aplicativo → Banco).
+-- Se este script parar com "revisar a mão", NADA foi alterado (tudo está numa transação): chame o desenvolvedor.
 -- GATE: ANTES de criar a 2ª rede, remover lojas_numero_loja_key e a unicidade global de matricula (ver docs, "Onboarding da rede 2").
 
 begin;
@@ -17,8 +22,8 @@ create table if not exists public.redes (
   criado_em timestamptz not null default now()
 );
 alter table public.redes enable row level security;
-revoke all on public.redes from anon, public;
-grant select on public.redes to authenticated;
+revoke all on public.redes from anon, public, authenticated;
+grant select on public.redes to authenticated;   -- escrita só pelo dono do banco / função de serviço
 
 insert into public.redes (nome, slug) select 'Condor', 'condor'
 where not exists (select 1 from public.redes where slug = 'condor');
@@ -46,14 +51,20 @@ create unique index if not exists lojas_rede_numero_uniq on public.lojas(rede_id
 create unique index if not exists usuarios_rede_matricula_uniq on public.usuarios(rede_id, matricula) where matricula is not null;
 
 -- 2b) Cópia das definições ORIGINAIS (base da reversão). Só grava na 1ª execução (on conflict do nothing) ------
-create table if not exists public._multirede_defs_orig (tipo text not null, nome text not null, defn text not null, primary key (tipo, nome));
+-- md5_patch = hash da versão já corrigida pela Fase 1 (o reverter só restaura se o objeto ainda estiver assim)
+create table if not exists public._multirede_defs_orig (tipo text not null, nome text not null, defn text not null, md5_patch text, primary key (tipo, nome));
+alter table public._multirede_defs_orig add column if not exists md5_patch text;
+alter table public._multirede_defs_orig enable row level security;   -- sem policy: só o dono do banco lê/grava
 revoke all on public._multirede_defs_orig from public, anon, authenticated;
+with f as materialized (   -- materialized: filtra schema/tipo ANTES de chamar pg_get_functiondef
+  select p.oid, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+  where s.nspname='public' and p.prokind='f'
+)
 insert into public._multirede_defs_orig(tipo, nome, defn)
-select 'funcao', p.oid::regprocedure::text, pg_get_functiondef(p.oid)
-from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-where s.nspname='public' and p.prokind='f'
-  and (p.proname in ('eh_gestao_global','loja_ok','loja_numero_ok') or pg_get_functiondef(p.oid) ilike '%eh_gestao_global%')
-  and not exists (select 1 from public._multirede_defs_orig o where o.tipo='funcao' and o.nome = p.oid::regprocedure::text)
+select 'funcao', f.oid::regprocedure::text, pg_get_functiondef(f.oid)
+from f
+where (f.proname in ('eh_gestao_global','loja_ok','loja_numero_ok') or pg_get_functiondef(f.oid) ilike '%eh_gestao_global%')
+  and not exists (select 1 from public._multirede_defs_orig o where o.tipo='funcao' and o.nome = f.oid::regprocedure::text)
 on conflict do nothing;
 insert into public._multirede_defs_orig(tipo, nome, defn)
 select 'policy', schemaname||'.'||tablename||'.'||policyname,
@@ -85,9 +96,11 @@ create trigger trg_a_rede_loja before insert or update of loja_id on public.conv
   for each row execute function public._rede_da_loja();
 
 -- 4) Funções-chave -----------------------------------------------------------
+-- Conta sem loja (rede_id nulo): com UMA rede só, vale essa rede (comportamento de hoje); com 2+ redes fica nulo = fechado.
 create or replace function public.rede_do_usuario() returns bigint
 language sql stable security definer set search_path = public as $$
-  select u.rede_id from public.usuarios u
+  select coalesce(u.rede_id, case when (select count(*) from public.redes) = 1 then (select r.id from public.redes r) end)
+  from public.usuarios u
   where u.id = auth.uid() and u.ativo and (u.acesso_expira_em is null or u.acesso_expira_em > now())
 $$;
 create or replace function public.eh_dev_global() returns boolean
@@ -102,6 +115,9 @@ language sql stable security definer set search_path = public as $$
     or l = public.loja_do_usuario()
     or (public.nivel_do_usuario() <= 2 and exists (
           select 1 from public.lojas x where x.id = l and x.rede_id = public.rede_do_usuario()))
+    -- linha SEM loja (aviso geral, conta recém-criada, pré-cadastro): com UMA rede o nível <= 2 continua vendo, como hoje;
+    -- com 2+ redes só o nível 1 (linha sem dono de rede não pode ser de uma Regional)
+    or (l is null and public.nivel_do_usuario() <= 2 and (select count(*) from public.redes) = 1)
   )
 $$;
 -- mantida para compatibilidade: agora só o nível 1 é "global" de verdade
@@ -127,10 +143,11 @@ do $mig$
 declare r record; d text; d2 text; n int := 0;
 begin
   for r in
-    select p.oid, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-    where s.nspname='public' and p.prokind='f'
-      and p.proname not in ('eh_gestao_global','loja_ok','loja_numero_ok')
-      and pg_get_functiondef(p.oid) ilike '%eh_gestao_global%'
+    with f as materialized (
+      select p.oid, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+      where s.nspname='public' and p.prokind='f' and p.proname not in ('eh_gestao_global','loja_ok','loja_numero_ok')
+    )
+    select f.oid, f.proname from f where pg_get_functiondef(f.oid) ilike '%eh_gestao_global%'
   loop
     d := pg_get_functiondef(r.oid); d2 := d;
     -- (X is distinct from loja_do_usuario() and not eh_gestao_global())
@@ -140,7 +157,7 @@ begin
     -- pode_gerir_setor
     d2 := replace(d2, '(public.eh_gestao_global() or p_loja = public.loja_do_usuario())', 'coalesce(public.loja_ok(p_loja), false)');
     if d2 like '%eh_gestao_global%' then
-      raise exception 'multirede: % ainda usa eh_gestao_global depois do patch — revisar a mão', r.proname;
+      raise exception 'multirede: % ainda usa eh_gestao_global depois do patch — nada foi alterado; chame o desenvolvedor', r.proname;
     end if;
     if d2 is distinct from d then execute d2; n := n + 1; end if;
   end loop;
@@ -165,7 +182,7 @@ begin
       q := replace(q, 'eh_gestao_global()', 'eh_dev_global()');
     end if;
     if coalesce(q,'') like '%eh_gestao_global%' or coalesce(w,'') like '%eh_gestao_global%' then
-      raise exception 'multirede: policy %.% ainda usa eh_gestao_global — revisar a mão', r.tablename, r.policyname;
+      raise exception 'multirede: policy %.% ainda usa eh_gestao_global — nada foi alterado; chame o desenvolvedor', r.tablename, r.policyname;
     end if;
     execute format('alter policy %I on %I.%I %s %s', r.policyname, r.schemaname, r.tablename,
       case when q is not null then 'using ('||q||')' else '' end,
@@ -194,19 +211,48 @@ revoke all on function public._loja_rede_padrao() from public, anon, authenticat
 drop trigger if exists trg_a_loja_rede on public.lojas;
 create trigger trg_a_loja_rede before insert on public.lojas for each row execute function public._loja_rede_padrao();
 
+-- 6b) Hash da versão corrigida (o reverter só restaura o que ainda estiver assim: não desfaz mudança legítima posterior) --
+update public._multirede_defs_orig o set md5_patch = md5(pg_get_functiondef(to_regprocedure(o.nome)))
+ where o.tipo = 'funcao' and to_regprocedure(o.nome) is not null;
+update public._multirede_defs_orig o set md5_patch = md5(coalesce(p.qual,'')||'|'||coalesce(p.with_check,''))
+  from pg_policies p
+ where o.tipo = 'policy' and p.schemaname||'.'||p.tablename||'.'||p.policyname = o.nome;
+
 -- 7) AUTO-TESTE (sem escrita permanente) ----------------------------------------
 do $t$
 declare v int;
 begin
   select count(*) into v from public.lojas where rede_id is null; if v > 0 then raise exception 'teste: loja sem rede'; end if;
-  select count(*) into v from pg_proc p join pg_namespace s on s.oid=p.pronamespace
-    where s.nspname='public' and p.prokind='f' and p.proname not in ('eh_gestao_global')
-      and pg_get_functiondef(p.oid) ilike '%eh_gestao_global()%';
+  with f as materialized (select p.oid from pg_proc p join pg_namespace s on s.oid=p.pronamespace
+    where s.nspname='public' and p.prokind='f' and p.proname not in ('eh_gestao_global'))
+  select count(*) into v from f where pg_get_functiondef(f.oid) ilike '%eh_gestao_global()%';
   if v > 0 then raise exception 'teste: % função(ões) ainda chamam eh_gestao_global', v; end if;
   select count(*) into v from pg_policies where schemaname='public' and (qual ilike '%eh_gestao_global%' or with_check ilike '%eh_gestao_global%');
   if v > 0 then raise exception 'teste: % policy(ies) ainda usam eh_gestao_global', v; end if;
   if (select count(*) from pg_indexes where indexname in ('lojas_rede_numero_uniq','usuarios_rede_matricula_uniq')) <> 2 then
     raise exception 'teste: índices por rede ausentes'; end if;
+  -- quem tem loja precisa ter rede (a trigger preenche; null aqui = derivação falhou)
+  select count(*) into v from public.usuarios where loja_id is not null and rede_id is null;
+  if v > 0 then raise exception 'teste: % usuário(s) com loja e sem rede', v; end if;
+  select count(*) into v from public.funcionarios_pendentes where loja_id is not null and rede_id is null;
+  if v > 0 then raise exception 'teste: % pré-cadastro(s) com loja e sem rede', v; end if;
+  select count(*) into v from public.convites_promotor where loja_id is not null and rede_id is null;
+  if v > 0 then raise exception 'teste: % convite(s) com loja e sem rede', v; end if;
+  -- permissões das funções novas
+  if has_function_privilege('anon','public.rede_do_usuario()','execute') or has_function_privilege('anon','public.eh_dev_global()','execute') then
+    raise exception 'teste: anon executa rede_do_usuario/eh_dev_global'; end if;
+  if has_function_privilege('anon','public._rede_da_loja()','execute') or has_function_privilege('authenticated','public._rede_da_loja()','execute')
+     or has_function_privilege('anon','public._loja_rede_padrao()','execute') or has_function_privilege('authenticated','public._loja_rede_padrao()','execute') then
+    raise exception 'teste: função de gatilho executável por anon/authenticated'; end if;
+  -- RLS e escrita nas tabelas novas
+  if not (select relrowsecurity from pg_class where oid = 'public.redes'::regclass) then raise exception 'teste: RLS desligado em redes'; end if;
+  if not (select relrowsecurity from pg_class where oid = 'public._multirede_defs_orig'::regclass) then raise exception 'teste: RLS desligado na cópia das definições'; end if;
+  if has_table_privilege('authenticated','public.redes','insert,update,delete,truncate')
+     or has_table_privilege('authenticated','public._multirede_defs_orig','select,insert,update,delete')
+     or has_table_privilege('anon','public.redes','select') then
+    raise exception 'teste: permissão indevida em redes/_multirede_defs_orig'; end if;
+  if exists (select 1 from public._multirede_defs_orig where md5_patch is null) then
+    raise exception 'teste: cópia das definições sem hash da versão corrigida'; end if;
 end $t$;
 
 commit;
