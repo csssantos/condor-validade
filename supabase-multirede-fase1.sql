@@ -13,6 +13,7 @@ create table if not exists public.redes (
   slug text not null unique check (slug ~ '^[a-z0-9][a-z0-9-]{1,38}$'),
   ativo boolean not null default true,
   tema jsonb not null default '{}'::jsonb,   -- Fase 2 (cores/logo); sem uso agora
+  config jsonb not null default '{}'::jsonb, -- Fase 2.5: regras da rede (campanha, prazos, módulos); vazio = comportamento atual da Condor
   criado_em timestamptz not null default now()
 );
 alter table public.redes enable row level security;

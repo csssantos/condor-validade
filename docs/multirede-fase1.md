@@ -87,3 +87,24 @@ Escrever `supabase-multirede-fase1.sql` + SQL de reversão + script de teste de 
 - 2º achado do ensaio: `handle_new_user()` cria `usuarios` sem loja a cada cadastro/login anônimo. `usuarios.rede_id` NOT NULL derrubaria todo cadastro e todo convite de promotor. Decisão: `rede_id` nulável em usuarios/pendentes/convites (preenchido por gatilho a partir da loja); só `lojas.rede_id` é obrigatório. Conta sem vínculo = sem rede = sem acesso (nível nulo).
 - Resultado final do ensaio (2026-12-14): migração + teste de vazamento APROVADOS em produção dentro de transação desfeita: Regional de uma rede não lê loja, usuário nem rede da outra; não cria loja na outra; nível 1 vê as duas; gatilho preenche a rede do usuário ao vincular a loja. Nada persistiu.
 - Falta antes de produção: banca (5 revisores), ajustes de app (Fase 1 mínima), decisão sobre staging (Pro ou apagar projeto gratuito), backup do dia conferido.
+
+## 11. Cada rede pode ter regras e sistemas diferentes (pedido do dono, 2026-12-14)
+Hoje várias regras estão FIXAS no código e no banco, pensadas na Condor. Mapa do que provavelmente varia por rede:
+| Área | Regra hoje (fixa) | Onde mora |
+|------|-------------------|-----------|
+| Campanha | só número, até 20 dígitos; obrigatória; só encarregado+; alerta com ≤10 dias | ProdutoDetalhe, `registrar_pedido_promocao`, `campanhaValida` |
+| Prazo mínimo | validade ≤2 dias é barrada ("leve ao gerente") | `trg_produtos_prox`, `lancar_validade`, ExpiryView, bot |
+| Lote | obrigatório; soma com teto max(10, 50%) | `lancar_validade`, `somar_ao_lote`, ExpiryView |
+| Código de barras | EAN-8/UPC-A/EAN-13 | `ean_valido`, `eanValido`, bot |
+| Cargos e permissões | 7 níveis; encarregado por setor | `cargos`, `_setor_ok`, `podeGerirProduto` |
+| Setores/subsetores | listas padrão (Mercearia, Hortifruti...) | `SUBSETORES_PADRAO`, bot `SUBS_PADRAO` |
+| Aprovação de produto novo | fila para encarregado+ | `aprovacoes_produto` |
+| Rondas, recebimento | só ronda de validade; não existe recebimento | Rondas |
+
+**Desenho:** `redes.config jsonb` (coluna já reservada no SQL da Fase 1, vazia = comportamento atual) com chaves validadas por um esquema fixo no servidor, por exemplo `campanha.formato` (numerico|alfanumerico|livre), `campanha.alerta_dias`, `validade.minimo_dias`, `lote.obrigatorio`, `modulos.recebimento`, `setores`. Regras:
+1. **Regra vale no banco, não só na tela**: funções leem `public.cfg_rede(chave, padrao)` (security definer, rede do usuário); app lê o mesmo valor por RPC e só desenha.
+2. **Padrão = Condor atual**; rede nova sem config se comporta como hoje. Nada muda para quem já usa.
+3. **Config só altera nível 1** (Bipi Labs) no começo; rede grande pode ganhar tela própria depois. Toda mudança vai para a auditoria e tem versão.
+4. **Módulos diferentes** (ex.: recebimento de mercadoria) entram como módulo ligável por rede (`modulos.<nome>`), com tabelas próprias já nascendo com `rede_id`/`loja_id` e RLS por `loja_ok`.
+5. **Risco**: cada regra configurável multiplica casos de teste; por isso só se torna configurável o que uma rede real pedir (começar por prazo mínimo e campanha), nunca "tudo".
+6. Bot do Telegram e Edge Functions precisam ler a mesma config (hoje as regras estão duplicadas em `voz.js`/bot); entra na revisão da Fase 2.5.
