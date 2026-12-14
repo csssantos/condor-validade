@@ -171,7 +171,7 @@ create or replace function public._loja_rede_padrao() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.rede_id is null then new.rede_id := public.rede_do_usuario(); end if;
-  if not public.eh_dev_global() and new.rede_id is distinct from public.rede_do_usuario() then
+  if auth.uid() is not null and not public.eh_dev_global() and new.rede_id is distinct from public.rede_do_usuario() then
     raise exception 'sem_permissao';
   end if;
   return new;
