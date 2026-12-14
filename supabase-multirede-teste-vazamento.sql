@@ -15,10 +15,10 @@ begin
   insert into public.lojas(numero_loja, rede_id, ativo) values (991, r_a, true) returning id into l_a;
   insert into public.lojas(numero_loja, rede_id, ativo) values (992, r_b, true) returning id into l_b;
   insert into auth.users(id, aud, role, email) values (u_a,'authenticated','authenticated','a@teste.invalid'),(u_b,'authenticated','authenticated','b@teste.invalid'),(u_dev,'authenticated','authenticated','d@teste.invalid');
-  insert into public.usuarios(id, nome, email, cargo_id, loja_id, ativo) values
-    (u_a,'Regional A','a@teste.invalid',c2,l_a,true),(u_b,'Regional B','b@teste.invalid',c2,l_b,true);
-  insert into public.usuarios(id, nome, email, cargo_id, loja_id, ativo, rede_id) values
-    (u_dev,'Dev','d@teste.invalid',c1,l_a,true,r_a);
+  -- handle_new_user() já criou as linhas em usuarios (inativas, sem loja): completar
+  update public.usuarios set nome='Regional A', cargo_id=c2, loja_id=l_a, ativo=true where id=u_a;
+  update public.usuarios set nome='Regional B', cargo_id=c2, loja_id=l_b, ativo=true where id=u_b;
+  update public.usuarios set nome='Dev', cargo_id=c1, loja_id=l_a, ativo=true where id=u_dev;
 
   -- Regional A
   perform set_config('request.jwt.claims', json_build_object('sub',u_a,'role','authenticated')::text, true);

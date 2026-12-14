@@ -36,12 +36,11 @@ update public.convites_promotor c set rede_id = l.rede_id from public.lojas l wh
 update public.usuarios set rede_id = (select id from public.redes where slug='condor') where rede_id is null;
 
 alter table public.lojas alter column rede_id set not null;
-alter table public.usuarios alter column rede_id set not null;
+-- usuarios.rede_id fica NULÁVEL: handle_new_user() cria a conta sem loja (cadastro e login anônimo de promotor quebrariam). null = conta sem vínculo.
 -- pendentes/convites podem ter loja nula (global): rede obrigatória também
 update public.funcionarios_pendentes set rede_id = (select id from public.redes where slug='condor') where rede_id is null;
 update public.convites_promotor set rede_id = (select id from public.redes where slug='condor') where rede_id is null;
-alter table public.funcionarios_pendentes alter column rede_id set not null;
-alter table public.convites_promotor alter column rede_id set not null;
+-- pendentes/convites: rede_id também nulável (preenchido pelo gatilho a partir da loja)
 
 create index if not exists idx_lojas_rede on public.lojas(rede_id);
 create index if not exists idx_usuarios_rede on public.usuarios(rede_id);
@@ -185,7 +184,6 @@ do $t$
 declare v int;
 begin
   select count(*) into v from public.lojas where rede_id is null; if v > 0 then raise exception 'teste: loja sem rede'; end if;
-  select count(*) into v from public.usuarios where rede_id is null; if v > 0 then raise exception 'teste: usuário sem rede'; end if;
   select count(*) into v from pg_proc p join pg_namespace s on s.oid=p.pronamespace
     where s.nspname='public' and p.prokind='f' and p.proname not in ('eh_gestao_global')
       and pg_get_functiondef(p.oid) ilike '%eh_gestao_global()%';
