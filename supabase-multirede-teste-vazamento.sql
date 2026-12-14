@@ -100,6 +100,7 @@ begin
       raise exception 'REPROVADO: mover loja falhou por outro motivo: % %', sqlstate, sqlerrm; end if;
   end;
   reset role; perform set_config('request.jwt.claims','',true);
+  if (select rede_id from public.lojas where id = l_a) is distinct from r_a then raise exception 'REPROVADO: a rede da loja A mudou'; end if;
   -- usuarios não tem escrita direta para o app (a rede só muda pela loja, via RPC): prova por permissão, não por tentativa
   if has_table_privilege('authenticated','public.usuarios','update') or has_table_privilege('authenticated','public.usuarios','insert') then
     raise exception 'REPROVADO: authenticated escreve direto em usuarios (rede_id poderia ser trocado)'; end if;
