@@ -14,7 +14,11 @@ function eanValido(c) {
 // Desvincular o Telegram: a função remove (com a permissão do banco) e o bot AVISA no Telegram que foi desvinculado
 async function removerTelegramComAviso(alvo) {
   const { data, error } = await supabase.functions.invoke("telegram-desvincular", { body: alvo || {} });
-  if (error) return { error };
+  if (error) {
+    // 4xx da função (ex.: 403 sem_permissao) chega como erro genérico; o motivo vem no corpo da resposta
+    try { const j = await error.context?.json?.(); if (j?.erro) return { error: { message: String(j.erro) } }; } catch { /* corpo ilegível: segue com o erro original */ }
+    return { error };
+  }
   if (data?.erro) return { error: { message: data.erro } };
   return { error: null };
 }

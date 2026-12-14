@@ -128,3 +128,7 @@ Banca de 5 revisores: REPROVADO na 1ª rodada. Corrigido para a Fase 1 (uma rede
 
 
 **GATE itens 1 e 7 (parcial) — `supabase-multirede-gate1.sql` (14/12, NÃO aplicado; ensaio em transação desfeita OK):** `editar_usuario`, `excluir_usuario` exigem mesma rede (`_mesma_rede_usuario`), `remover_telegram` nível<=2 só na própria rede (`loja_ok`), e `lojas.rede_id` não muda se a loja tem usuários (`loja_com_usuarios`). Auto-teste cria 2 redes de teste e prova negativo (alheio recusado com `sem_permissao`) e positivo (próprio funciona). Com 1 rede o comportamento é idêntico. Falta: banca e autorização para aplicar; itens 2–6, 8, 9 do GATE seguem pendentes.
+
+### Banca do gate1 (14/12) — resultado da 1ª rodada
+Hacker: sem brecha entre redes. Sênior: não idempotente, reverter incompleto, `md5_patch` velho → corrigidos. Usuário confuso: com 1 rede nada muda; mensagem 403 do Telegram → `produto.js`. Testador: faltavam `remover_telegram`, positivo de `excluir_usuario`, mutação, órfão com 2+ redes → auto-teste ampliado; bloco extra de testes (mutação) a rodar no ensaio.
+Pendente no GATE: `listar/responder_solicitacao_lgpd` sem filtro de rede; `usuarios_matricula_key UNIQUE(matricula)` ainda existe (contradiz "matrícula repetida entre redes"); manifesto do `diagnostico_schema` sem os itens do multirede; fonte de `editar_usuario`/`excluir_usuario` só no banco (versionar).

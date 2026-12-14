@@ -4,6 +4,7 @@
 -- SEGURANÇA DA REVERSÃO: só restaura um objeto se ele ainda estiver EXATAMENTE como a Fase 1 o deixou (hash md5_patch).
 --   Se alguém trocou a função/policy depois (SQL legítimo posterior), ela é PULADA e listada em NOTICE: nada é desfeito em silêncio.
 --   Se um SQL antigo foi reaplicado depois da Fase 1, a cópia original pode estar velha: rode "Verificar banco" depois.
+-- O gate1 (se aplicado) também é desfeito aqui: editar_usuario/excluir_usuario/remover_telegram voltam ao original, e o gatilho e o auxiliar dele são removidos.
 -- RESÍDUOS que ficam de propósito (inofensivos com uma rede): tabela redes, colunas/índices/FKs rede_id e as funções
 --   rede_do_usuario, eh_dev_global, _rede_da_loja. A cópia _multirede_defs_orig NÃO é apagada (permite reverter/ensaiar de novo;
 --   para apagar depois de conferir tudo: drop table public._multirede_defs_orig;).
@@ -47,6 +48,10 @@ drop trigger if exists trg_a_rede_loja on public.usuarios;
 drop trigger if exists trg_a_rede_loja on public.funcionarios_pendentes;
 drop trigger if exists trg_a_rede_loja on public.convites_promotor;
 drop function if exists public._loja_rede_padrao();
+-- itens do gate1 (supabase-multirede-gate1.sql), se aplicado: as 3 funções já voltaram ao original acima
+drop trigger if exists trg_a_loja_rede_imut on public.lojas;
+drop function if exists public._loja_rede_imutavel();
+drop function if exists public._mesma_rede_usuario(uuid);
 drop policy if exists redes_sel on public.redes;
 alter table public.lojas alter column rede_id drop not null;
 commit;
