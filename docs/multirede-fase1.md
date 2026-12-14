@@ -77,3 +77,10 @@ Tema/logo por rede, subdomínio, catálogo da rede, importação em massa, paine
 
 ## 9. Próximo passo se aprovado
 Escrever `supabase-multirede-fase1.sql` + SQL de reversão + script de teste de vazamento, rodar no staging, banca (hacker/confuso/sênior/testador/chefe) e só então pedir autorização para produção.
+
+## 10. Achados do ensaio (2026-12-14)
+- Ensaio em produção dentro de transação desfeita: migração + teste de vazamento. Nada persistiu (conferido).
+- O teste pegou um defeito real do desenho: o gatilho de "loja nova" bloqueava também inserção administrativa (sem usuário logado). Corrigido (só vale com usuário logado).
+- `lojas.numero_loja` tem CHECK de 1 a 1000: serve ao Açaí (~900), mas uma rede maior exigirá ampliar.
+- `bipi-staging` NÃO foi criado: a conta está no limite de 2 projetos gratuitos ativos. Opções: Pro (US$ 25/mês) ou apagar outro projeto gratuito pelo painel. Enquanto isso, o ensaio em transação desfeita cobre a migração e o teste.
+- `matricula` e `numero_loja` continuam únicos GLOBAIS até a 2ª rede (os índices por rede já existem ao lado). Remover as unicidades globais é o 1º passo do onboarding da rede 2 (precisa revisar `on conflict (matricula)` nas RPCs).

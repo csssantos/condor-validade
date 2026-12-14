@@ -12,8 +12,8 @@ begin
   if c2 is null or c1 is null then raise exception 'REPROVADO: faltam cargos nível 1/2'; end if;
   insert into public.redes(nome, slug) values ('Rede Teste A','teste-a') returning id into r_a;
   insert into public.redes(nome, slug) values ('Rede Teste B','teste-b') returning id into r_b;
-  insert into public.lojas(numero_loja, rede_id, ativo) values (99991, r_a, true) returning id into l_a;
-  insert into public.lojas(numero_loja, rede_id, ativo) values (99992, r_b, true) returning id into l_b;
+  insert into public.lojas(numero_loja, rede_id, ativo) values (991, r_a, true) returning id into l_a;
+  insert into public.lojas(numero_loja, rede_id, ativo) values (992, r_b, true) returning id into l_b;
   insert into auth.users(id, aud, role, email) values (u_a,'authenticated','authenticated','a@teste.invalid'),(u_b,'authenticated','authenticated','b@teste.invalid'),(u_dev,'authenticated','authenticated','d@teste.invalid');
   insert into public.usuarios(id, nome, email, cargo_id, loja_id, ativo) values
     (u_a,'Regional A','a@teste.invalid',c2,l_a,true),(u_b,'Regional B','b@teste.invalid',c2,l_b,true);
@@ -29,7 +29,7 @@ begin
   select count(*) into v from public.usuarios where id = u_b; if v > 0 then raise exception 'REPROVADO: Regional A lê usuário da rede B'; end if;
   select count(*) into v from public.redes where id = r_b; if v > 0 then raise exception 'REPROVADO: Regional A lê a rede B'; end if;
   begin
-    insert into public.lojas(numero_loja, rede_id, ativo) values (99993, r_b, true);
+    insert into public.lojas(numero_loja, rede_id, ativo) values (993, r_b, true);
     raise exception 'REPROVADO: Regional A criou loja na rede B';
   exception when others then
     if sqlerrm like 'REPROVADO%' then raise; end if;
