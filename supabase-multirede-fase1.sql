@@ -1,11 +1,11 @@
 -- MULTIREDE FASE 1 — fundação (desenho em docs/multirede-fase1.md)
--- NÃO aplicar sem autorização do dono. Com UMA rede (Condor) o comportamento visível é idêntico ao atual, com UMA exceção
--- declarada: loja_numero_ok passa a comparar o NÚMERO DA LOJA (numero_loja, ex. 79), não o número da rua (lojas.numero, ex. 669).
+-- NÃO aplicar sem autorização do dono. Com UMA rede (Condor) o comportamento visível é idêntico ao atual, com DUAS mudanças de permissão
+-- declaradas: (2) telegram_sessoes passa de nível<=2 para só nível 1 (ver docs §12g); (1) loja_numero_ok passa a comparar o NÚMERO DA LOJA (numero_loja, ex. 79), não o número da rua (lojas.numero, ex. 669).
 -- O original nunca batia para quem não é gestão; agora o nível 3-4 acessa config_loja e o nível 5 acessa resumo_lojas_rede
 -- da PRÓPRIA loja (e só dela). É correção de bug, mas é mudança de permissão.
 -- Reversão: supabase-multirede-fase1-reverter.sql. Teste: supabase-multirede-teste-vazamento.sql.
--- ATENÇÃO: reaplicar SQL antigo (supabase-seguranca.sql principalmente; também permissoes/convite-editar/revisao/telegram)
--- recria funções/policies SEM rede. Rode este de novo depois e rode "Verificar banco" (Gestão do aplicativo → Banco).
+-- ATENÇÃO: reaplicar SQL antigo (supabase-seguranca.sql principalmente; também supabase-lojas-privadas.sql; também permissoes/convite-editar/revisao/telegram)
+-- recria funções/policies SEM rede. Rode este de novo depois e confira o auto-teste (o "Verificar banco" ainda NÃO cobre a multirede).
 -- Se este script parar com "revisar a mão", NADA foi alterado (tudo está numa transação): chame o desenvolvedor.
 -- GATE: ANTES de criar a 2ª rede, remover lojas_numero_loja_key e a unicidade global de matricula (ver docs, "Onboarding da rede 2").
 

@@ -19,9 +19,11 @@ begin
            order by (nome like 'eh_gestao_global%' or nome like 'loja_ok%' or nome like 'loja_numero_ok%') desc, nome
   loop
     if to_regprocedure(x.nome) is null then
+      if x.nome ~ '^(eh_gestao_global|loja_ok|loja_numero_ok)\(' then raise exception 'reversão: função base % ausente — chame o desenvolvedor', x.nome; end if;
       raise notice 'reversão: função % não existe mais — pulada', x.nome; pulados := pulados + 1; continue;
     end if;
     if x.md5_patch is null or md5(pg_get_functiondef(to_regprocedure(x.nome))) is distinct from x.md5_patch then
+      if x.nome ~ '^(eh_gestao_global|loja_ok|loja_numero_ok)\(' then raise exception 'reversão: função base % alterada depois da Fase 1 — chame o desenvolvedor', x.nome; end if;
       raise notice 'reversão: função % foi alterada depois da Fase 1 — pulada (confira à mão)', x.nome; pulados := pulados + 1; continue;
     end if;
     execute x.defn; n := n + 1;
