@@ -108,3 +108,16 @@ Hoje várias regras estão FIXAS no código e no banco, pensadas na Condor. Mapa
 4. **Módulos diferentes** (ex.: recebimento de mercadoria) entram como módulo ligável por rede (`modulos.<nome>`), com tabelas próprias já nascendo com `rede_id`/`loja_id` e RLS por `loja_ok`.
 5. **Risco**: cada regra configurável multiplica casos de teste; por isso só se torna configurável o que uma rede real pedir (começar por prazo mínimo e campanha), nunca "tudo".
 6. Bot do Telegram e Edge Functions precisam ler a mesma config (hoje as regras estão duplicadas em `voz.js`/bot); entra na revisão da Fase 2.5.
+
+## 12. Banca (14/12): veredito e o que ficou para o GATE da 2ª rede
+Banca de 5 revisores: REPROVADO na 1ª rodada. Corrigido para a Fase 1 (uma rede só): `loja_numero_ok` comparava `lojas.numero` (nº da rua) em vez de `numero_loja`; reaplicar o SQL não promove mais contas sem rede à Condor (backfill de quem não tem loja removido); reversão real (cópia das definições originais em `_multirede_defs_orig`, trava com 2+ redes, solta triggers e NOT NULL); teste de vazamento com controles positivos e só aceitando erro de permissão (42501/`sem_permissao`).
+**PRÉ-REQUISITOS ESCRITOS ANTES DE CRIAR A 2ª REDE (nenhum afeta uma rede só):**
+1. `editar_usuario`, `excluir_usuario`, `remover_telegram` (ramo nível<=2): exigir mesma rede.
+2. `_rl_painel_rede`/`painel_rede` (nível<=3): filtrar lojas/produtos/perdas/rondas/ocorrências pela rede.
+3. `enviar_aviso`/`_rl_enviar_aviso` e `enviar-push`: `loja_ok(p_loja)`; `p_loja` nulo = minha rede (não-dev).
+4. `salvar_balanca`: `p_lojas` nulo só na minha rede; PKs de `config_loja`/`resumo_lojas_rede` por `loja_numero` viram `(rede_id, ...)`/`loja_id`; travar `lojas.numero_loja` (hoje a Regional edita).
+5. Policies sem rede: `resumo_sel`, `ia_acoes_ver`, `lgpd_eventos_sel`, `solicitacoes_lgpd_select_resp`, `login_aud_sel`, `designacoes_antigas_ver`; RPCs LGPD (`listar_/responder_solicitacao_lgpd`).
+6. Unicidades: `drop constraint` (não index) em `lojas_numero_loja_key` e `usuarios_matricula_key`; PK de `funcionarios_pendentes` por `(rede_id, matricula)`; rede em `buscar_funcionario_pendente` (anon), `_vincular_pendente`, `vincular_meu_cadastro`, `handle_new_user`/`bootstrap_admins`; CHECK de `numero_loja` 1..1000 ampliado.
+7. RPC `atribuir_rede` (nível 1, auditada); nível 2 exige loja; trigger que impeça mudar `lojas.rede_id` com usuários vinculados e zere `rede_id` ao limpar `loja_id`.
+8. App: seletor de rede em "Nova loja" (nível 1), rede visível nos seletores quando há 2+ redes, `?loja=` com rede; mensagem de matrícula sem citar outras redes.
+9. `diagnostico_schema()` com checagens de rede; teste de vazamento ampliado (níveis 3–7, anon, RPCs acima, snapshot antes/depois); medir `loja_ok` com 900 lojas (initplan/`lojas_visiveis`).

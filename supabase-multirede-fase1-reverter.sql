@@ -1,13 +1,28 @@
--- REVERSÃO da Fase 1 do multirede. Restaura loja_ok/eh_gestao_global/loja_numero_ok antigas.
--- As funções/policies ajustadas por regex (seção 5/6 do SQL principal) precisam ser restauradas do BACKUP DIÁRIO
--- (pg_dump) ou reaplicando os SQLs de origem (permissoes/seguranca/convite-editar); por isso a Fase 1 só vai a
--- produção depois de um backup conferido no mesmo dia. Os dados novos (redes, rede_id) são inofensivos se ficarem.
+-- REVERSÃO da Fase 1 do multirede: reexecuta as definições ORIGINAIS gravadas por supabase-multirede-fase1.sql
+-- em public._multirede_defs_orig (funções e policies tocadas) e solta o que a fase criou.
+-- TRAVA: só reverte com UMA rede ativa (com 2+ redes a Regional voltaria a ser global e vazaria entre redes).
+-- Se um SQL antigo foi reaplicado DEPOIS da Fase 1, a cópia pode estar velha: confira o resultado com "Verificar banco".
 begin;
-create or replace function public.eh_gestao_global() returns boolean language sql stable security definer set search_path = public as $$
-  select coalesce(public.nivel_do_usuario() <= 2, false) $$;
-create or replace function public.loja_ok(l bigint) returns boolean language sql stable security definer set search_path = public as $$
-  select public.nivel_do_usuario() is not null and (public.eh_gestao_global() or l = public.loja_do_usuario()) $$;
-create or replace function public.loja_numero_ok(n text) returns boolean language sql stable security definer set search_path = public as $$
-  select public.nivel_do_usuario() is not null and (public.eh_gestao_global() or n = (select numero::text from public.lojas where id = public.loja_do_usuario())) $$;
+do $r$
+declare x record; n int := 0;
+begin
+  if to_regclass('public._multirede_defs_orig') is null then raise exception 'reversão: cópia das definições originais não existe (a Fase 1 não foi aplicada?)'; end if;
+  if (select count(*) from public.redes) > 1 then raise exception 'reversão bloqueada: existe mais de uma rede'; end if;
+  -- funções base primeiro (eh_gestao_global, loja_ok, loja_numero_ok), depois as demais
+  for x in select * from public._multirede_defs_orig where tipo='funcao'
+           order by (nome like 'eh_gestao_global%' or nome like 'loja_ok%' or nome like 'loja_numero_ok%') desc, nome
+  loop execute x.defn; n := n + 1; end loop;
+  for x in select * from public._multirede_defs_orig where tipo='policy' order by nome
+  loop execute x.defn; n := n + 1; end loop;
+  raise notice 'reversão: % definições restauradas', n;
+end $r$;
 drop trigger if exists trg_a_loja_rede on public.lojas;
+drop trigger if exists trg_a_rede_loja on public.usuarios;
+drop trigger if exists trg_a_rede_loja on public.funcionarios_pendentes;
+drop trigger if exists trg_a_rede_loja on public.convites_promotor;
+drop function if exists public._loja_rede_padrao();
+drop policy if exists redes_sel on public.redes;
+alter table public.lojas alter column rede_id drop not null;
+-- colunas/índices/tabela redes ficam (inofensivos); para removê-los: drop da cópia só depois de conferir
+drop table if exists public._multirede_defs_orig;
 commit;

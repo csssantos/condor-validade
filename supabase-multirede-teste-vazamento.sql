@@ -28,11 +28,37 @@ begin
   select count(*) into v from public.lojas where id = l_b; if v > 0 then raise exception 'REPROVADO: Regional A lê loja da rede B'; end if;
   select count(*) into v from public.usuarios where id = u_b; if v > 0 then raise exception 'REPROVADO: Regional A lê usuário da rede B'; end if;
   select count(*) into v from public.redes where id = r_b; if v > 0 then raise exception 'REPROVADO: Regional A lê a rede B'; end if;
+  -- controles positivos (provam que o teste não passa só porque tudo foi negado)
+  select count(*) into v from public.lojas where id = l_a; if v <> 1 then raise exception 'REPROVADO: Regional A não lê a própria loja'; end if;
+  select count(*) into v from public.usuarios where id = u_a; if v <> 1 then raise exception 'REPROVADO: Regional A não lê o próprio usuário'; end if;
+  select count(*) into v from public.redes where id = r_a; if v <> 1 then raise exception 'REPROVADO: Regional A não lê a própria rede'; end if;
+  insert into public.lojas(numero_loja, ativo) values (994, true);  -- sem rede informada: cai na rede da Regional A
+  select count(*) into v from public.lojas where numero_loja = 994 and rede_id = r_a; if v <> 1 then raise exception 'REPROVADO: Regional A não criou loja na própria rede'; end if;
+  if public.loja_numero_ok('991') is not true then raise exception 'REPROVADO: Regional A não passa em loja_numero_ok da própria rede'; end if;
+  if public.loja_numero_ok('992') is true then raise exception 'REPROVADO: Regional A passa em loja_numero_ok da rede B'; end if;
+  -- negativos: só vale se o erro for de PERMISSÃO (outro erro = o teste não testou a regra)
   begin
     insert into public.lojas(numero_loja, rede_id, ativo) values (993, r_b, true);
     raise exception 'REPROVADO: Regional A criou loja na rede B';
   exception when others then
     if sqlerrm like 'REPROVADO%' then raise; end if;
+    if sqlstate <> '42501' and sqlerrm not like 'sem_permissao%' then raise exception 'REPROVADO: insert em loja alheia falhou por outro motivo: % %', sqlstate, sqlerrm; end if;
+  end;
+  begin
+    update public.lojas set rede_id = r_b where id = l_a;
+    get diagnostics v = row_count;
+    if v > 0 then raise exception 'REPROVADO: Regional A moveu a própria loja para a rede B'; end if;
+  exception when others then
+    if sqlerrm like 'REPROVADO%' then raise; end if;
+    if sqlstate <> '42501' and sqlerrm not like 'sem_permissao%' then raise exception 'REPROVADO: mover loja falhou por outro motivo: % %', sqlstate, sqlerrm; end if;
+  end;
+  begin
+    update public.usuarios set rede_id = r_b where id = u_a;
+    get diagnostics v = row_count;
+    if v > 0 then raise exception 'REPROVADO: Regional A mudou a própria rede'; end if;
+  exception when others then
+    if sqlerrm like 'REPROVADO%' then raise; end if;
+    if sqlstate <> '42501' then raise exception 'REPROVADO: mudar rede do usuário falhou por outro motivo: % %', sqlstate, sqlerrm; end if;
   end;
   reset role;
 

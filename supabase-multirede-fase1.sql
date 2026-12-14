@@ -33,14 +33,10 @@ update public.lojas set rede_id = (select id from public.redes where slug='condo
 update public.usuarios u set rede_id = l.rede_id from public.lojas l where l.id = u.loja_id and u.rede_id is null;
 update public.funcionarios_pendentes f set rede_id = l.rede_id from public.lojas l where l.id = f.loja_id and f.rede_id is null;
 update public.convites_promotor c set rede_id = l.rede_id from public.lojas l where l.id = c.loja_id and c.rede_id is null;
--- usuário sem loja (ex.: DEV): fica na rede 1 por enquanto
-update public.usuarios set rede_id = (select id from public.redes where slug='condor') where rede_id is null;
+-- (sem backfill 'condor' para quem não tem loja: reaplicar este SQL NUNCA pode promover conta sem rede à Condor; rede de quem não tem loja só pelo atribuir_rede, nível 1)
 
 alter table public.lojas alter column rede_id set not null;
 -- usuarios.rede_id fica NULÁVEL: handle_new_user() cria a conta sem loja (cadastro e login anônimo de promotor quebrariam). null = conta sem vínculo.
--- pendentes/convites podem ter loja nula (global): rede obrigatória também
-update public.funcionarios_pendentes set rede_id = (select id from public.redes where slug='condor') where rede_id is null;
-update public.convites_promotor set rede_id = (select id from public.redes where slug='condor') where rede_id is null;
 -- pendentes/convites: rede_id também nulável (preenchido pelo gatilho a partir da loja)
 
 create index if not exists idx_lojas_rede on public.lojas(rede_id);
@@ -48,6 +44,24 @@ create index if not exists idx_usuarios_rede on public.usuarios(rede_id);
 -- novas unicidades por rede (as globais antigas ficam até a 2ª rede: ver GATE)
 create unique index if not exists lojas_rede_numero_uniq on public.lojas(rede_id, numero_loja);
 create unique index if not exists usuarios_rede_matricula_uniq on public.usuarios(rede_id, matricula) where matricula is not null;
+
+-- 2b) Cópia das definições ORIGINAIS (base da reversão). Só grava na 1ª execução (on conflict do nothing) ------
+create table if not exists public._multirede_defs_orig (tipo text not null, nome text not null, defn text not null, primary key (tipo, nome));
+revoke all on public._multirede_defs_orig from public, anon, authenticated;
+insert into public._multirede_defs_orig(tipo, nome, defn)
+select 'funcao', p.oid::regprocedure::text, pg_get_functiondef(p.oid)
+from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+where s.nspname='public' and p.prokind='f'
+  and (p.proname in ('eh_gestao_global','loja_ok','loja_numero_ok') or pg_get_functiondef(p.oid) ilike '%eh_gestao_global%')
+  and not exists (select 1 from public._multirede_defs_orig o where o.tipo='funcao' and o.nome = p.oid::regprocedure::text)
+on conflict do nothing;
+insert into public._multirede_defs_orig(tipo, nome, defn)
+select 'policy', schemaname||'.'||tablename||'.'||policyname,
+  format('alter policy %I on %I.%I %s %s', policyname, schemaname, tablename,
+    case when qual is not null then 'using ('||qual||')' else '' end,
+    case when with_check is not null then 'with check ('||with_check||')' else '' end)
+from pg_policies where schemaname='public' and (qual ilike '%eh_gestao_global%' or with_check ilike '%eh_gestao_global%' or tablename in ('lojas','telegram_sessoes'))
+on conflict do nothing;
 
 -- 3) rede acompanha a loja (triggers) ---------------------------------------
 create or replace function public._rede_da_loja() returns trigger
@@ -102,9 +116,9 @@ create or replace function public.loja_numero_ok(n text) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.nivel_do_usuario() is not null and (
     public.eh_dev_global()
-    or n = (select numero::text from public.lojas where id = public.loja_do_usuario())
+    or n = (select numero_loja::text from public.lojas where id = public.loja_do_usuario())
     or (public.nivel_do_usuario() <= 2 and exists (
-          select 1 from public.lojas x where x.numero::text = n and x.rede_id = public.rede_do_usuario()))
+          select 1 from public.lojas x where x.numero_loja::text = n and x.rede_id = public.rede_do_usuario()))
   )
 $$;
 
