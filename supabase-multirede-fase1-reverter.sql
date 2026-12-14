@@ -51,7 +51,14 @@ drop function if exists public._loja_rede_padrao();
 -- itens do gate1 (supabase-multirede-gate1.sql), se aplicado: as 3 funções já voltaram ao original acima
 drop trigger if exists trg_a_loja_rede_imut on public.lojas;
 drop function if exists public._loja_rede_imutavel();
-drop function if exists public._mesma_rede_usuario(uuid);
+do $h$ begin
+  -- o auxiliar só cai se nenhuma função ainda o usa (se alguma foi pulada acima por ter sido alterada, derrubá-lo a quebraria para todos)
+  if exists (select 1 from pg_proc where pronamespace='public'::regnamespace and prosrc like '%_mesma_rede_usuario%' and proname <> '_mesma_rede_usuario') then
+    raise notice 'reversão: _mesma_rede_usuario mantida — ainda é usada por alguma função (confira à mão)';
+  else
+    drop function if exists public._mesma_rede_usuario(uuid);
+  end if;
+end $h$;
 drop policy if exists redes_sel on public.redes;
 alter table public.lojas alter column rede_id drop not null;
 commit;

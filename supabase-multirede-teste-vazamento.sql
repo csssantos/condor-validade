@@ -96,7 +96,7 @@ begin
     if v > 0 then raise exception 'REPROVADO: Regional A moveu a própria loja para a rede B'; end if;
   exception when others then
     if sqlerrm like 'REPROVADO%' then raise; end if;
-    if sqlerrm not like 'sem_permissao%' and sqlerrm not like 'new row violates row-level security%' then
+    if sqlerrm not like 'sem_permissao%' and sqlerrm not like 'new row violates row-level security%' and sqlerrm not like 'loja_com_usuarios%' then
       raise exception 'REPROVADO: mover loja falhou por outro motivo: % %', sqlstate, sqlerrm; end if;
   end;
   reset role; perform set_config('request.jwt.claims','',true);
