@@ -557,3 +557,7 @@ Retrato do banco no dia: 2 lojas, 5 usuários (3 ativos), 45 lotes, 169 produtos
 - Queixa: no APK, EAN-13 de produto de mercado (Coca-Cola, biscoito) saía "código inválido". Hipótese (NÃO confirmada em aparelho): leitura falsa de ITF/Code 128/Code 39. `Scan.jsx`: com `variante !== "cracha"` o BarcodeDetector e o ZXing só leem ean_13/ean_8/upc_a/upc_e; crachá mantém os formatos antigos. Catálogo conferido: nenhum código depende de Code128/ITF.
 - UPC-E→UPC-A foi tentado e REMOVIDO pela banca: todo UPC-E com 6º dígito 5–9 também é EAN-8 válido (não dá para decidir pela validade), cria chaves diferentes de bot/ronda/banco. Se voltar, expandir por prefixo 0/1, no app, bot, banco e Rondas.aoLerCodigo, com testes.
 - Se ainda recusar EAN-13 certos: pedir o texto completo do aviso (mostra a quantidade de dígitos lida). Pendência: teste automático dos formatos por variante; constantes FORMATOS_PRODUTO/CRACHA.
+
+## MULTIREDE — FASE 1 (2026-12-14, pedido do dono) — só DESENHO em `docs/multirede-fase1.md` (branch `multirede-fase1-desenho`); nada aplicado
+- Alvo: várias redes (Condor ~90 lojas, Açaí ~900, Mix...) no mesmo app, com marca (cores/logo/nome) por rede sem perder o Bipi. Hierarquia Bipi Labs > Rede > Regional > Loja > Setor.
+- Ponto crítico achado: `eh_gestao_global()` = nível <= 2, então a Regional veria TODAS as lojas do banco; `numero_loja` e `matricula` são únicos globais. Detalhes, riscos e ordem de migração no documento. Aguardando as 5 decisões do dono (seção 8).

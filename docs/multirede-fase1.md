@@ -1,0 +1,79 @@
+# Multirede — Fase 1 (fundação): desenho técnico
+
+Status: **só desenho para revisão do dono**. Nenhum SQL aplicado, nenhuma linha do app alterada, nada na `main`.
+Data: 2026-12-14. Base: banco de produção lido em modo leitura + Graphify (índice em da9c679).
+
+## 1. Decisões assumidas (corrigir se discordar)
+1. **Um banco compartilhado** (mesmo projeto Supabase) com isolamento por RLS. Banco dedicado só se uma rede grande exigir (Açaí), depois.
+2. **Marca nível 1** (cores + logo + nome da rede). Subdomínio/ícone próprio ficam para a Fase 2.
+3. **Catálogo por rede**, mas **fora da Fase 1**: hoje o catálogo é por loja (`catalogo` PK `(barcode, loja_id)`). A Fase 1 não mexe nisso; a Fase 3 cria o catálogo da rede com herança pela loja.
+4. A Condor vira a **rede 1** sem mudar nada para quem já usa.
+
+## 2. O que existe hoje (medido no banco)
+- 54 tabelas; 30 têm `loja_id`; 67 policies, 24 usam `loja_ok()`; 159 funções, 28 usam `loja_ok`/`loja_do_usuario`, 15 usam `eh_gestao_global`.
+- `loja_ok(l)` = logado **e** (`eh_gestao_global()` **ou** `l = loja_do_usuario()`).
+- `eh_gestao_global()` = **nível ≤ 2** (DEV e Regional). **Este é o ponto crítico**: hoje Regional enxerga TODAS as lojas do banco.
+- `lojas`: 2 linhas; `numero_loja` é **único no banco inteiro**. `cargos` (18) é global, sem rede.
+- `usuarios.matricula` é única global; `funcionarios_pendentes` tem PK só em `matricula`.
+- Sem `loja_id` (24 tabelas): umas são globais (`cargos`, `lojas`, `limite_uso`...), outras herdam do pai (`ronda_itens` via ronda, `config_loja` via `loja_numero`, `resumo_diario_*` via usuário).
+
+## 3. Riscos que o multirede cria (e o que fazer)
+| # | Risco | Gravidade | Tratamento |
+|---|-------|-----------|-----------|
+| R1 | Regional (nível 2) hoje vê todas as lojas → uma Regional da Condor veria o Açaí | **Crítica** | Nível 2 passa a valer só dentro da própria rede; só nível 1 (Bipi Labs) é global |
+| R2 | `numero_loja` único global: "loja 12" da Condor colide com "loja 12" do Açaí | Alta | Único por `(rede_id, numero_loja)`; links `?loja=` passam a levar a rede |
+| R3 | Matrícula única global: mesma matrícula em duas redes | Alta | Único por `(rede_id, matricula)`; cadastro por crachá precisa saber a rede |
+| R4 | Funções SECURITY DEFINER (15 + 28) que ignoram RLS e filtram por loja à mão | Alta | Inventário completo + teste automático de vazamento entre redes |
+| R5 | Reaplicar SQL antigo desfaz regras (já avisado no CLAUDE.md) | Média | Uma migração consolidada + manifesto do "Verificar banco" com checagens de rede |
+| R6 | Edge Functions/crons (resumo diário, fotos-migrar, bot) iteram por loja sem rede | Média | Revisar cada uma; filtro por rede nos jobs |
+| R7 | Telegram: um bot só, vínculo por chat | Baixa | Vínculo já aponta usuário → loja → rede; sem mudança de bot |
+
+## 4. Desenho do banco
+```
+redes(id, nome, slug unique, ativo, tema jsonb, criado_em)         -- tema só na Fase 2
+lojas.rede_id  bigint not null references redes(id)
+usuarios.rede_id bigint not null references redes(id)             -- espelha a loja (mantido por trigger)
+funcionarios_pendentes.rede_id, convites_promotor.rede_id          -- idem
+unique (rede_id, numero_loja)      -- substitui lojas_numero_loja_key
+unique (rede_id, matricula)        -- em usuarios e funcionarios_pendentes
+```
+Funções-chave (únicas fontes de verdade):
+- `rede_do_usuario()` → rede do usuário ativo (null se não logado/inativo).
+- `eh_dev_global()` → nível 1.
+- `eh_gestao_da_rede()` → nível ≤ 2 **dentro** da rede.
+- `loja_ok(l)` = logado **e** (`eh_dev_global()` **ou** (nível ≤ 2 **e** `lojas.rede_id = rede_do_usuario()`) **ou** `l = loja_do_usuario()`).
+- `rede_ok(r)` para tabelas que passem a ter `rede_id` (Fase 3).
+
+Como `loja_ok` já é o filtro de 24 policies, **trocar o corpo dela cobre a maioria das tabelas de uma vez** (sem reescrever policy). O trabalho de verdade está nas funções SECURITY DEFINER que não passam por `loja_ok` (R4) e nos 3 índices únicos (R2, R3).
+
+## 5. Migração da Condor sem quebrar (ordem)
+1. **Staging primeiro**: projeto `bipi-staging` restaurado do backup; tudo abaixo roda lá antes da produção.
+2. Criar `redes` e inserir **Condor = rede 1**.
+3. Adicionar `rede_id` **nulável**, preencher tudo com 1, só então `NOT NULL` (sem janela de erro).
+4. Triggers que mantêm `usuarios.rede_id` = rede da loja.
+5. Trocar índices únicos (R2/R3) criando o novo **antes** de remover o antigo.
+6. Trocar `loja_ok`/`eh_gestao_global` (R1) — com 1 rede só, o comportamento visível é **idêntico** ao atual. Esta é a prova de que nada quebrou.
+7. Estender `diagnostico_schema()` ("Verificar banco") com: toda loja/usuário tem rede; nenhuma policy/função usa `eh_gestao_global` sem escopo de rede; índices únicos novos existem.
+8. **Teste de vazamento** (script que falha o deploy): cria 2ª rede de teste, usuários de cada nível nas duas, e tenta ler/gravar cruzado em todas as tabelas, RPCs e Storage. Qualquer resposta que não seja vazia/negada = reprovado.
+9. Só então: produção, em horário calmo, com backup do dia conferido.
+
+**Rollback**: antes do passo 6, basta `drop` das colunas novas; depois do 6, restaurar as duas funções antigas (guardadas no SQL de reversão) — por isso o 6 é um arquivo separado e pequeno.
+
+## 6. App (Fase 1 mexe pouco)
+- `lib/dados.js`: nenhuma consulta muda (RLS continua filtrando por loja).
+- `AuthScreen`/crachá: `buscar_funcionario_pendente(p_matricula)` passa a receber a rede (por enquanto fixa = Condor, via `VITE_REDE_PADRAO`); a escolha real da rede entra com o subdomínio (Fase 2).
+- `Gestao.jsx` (Lojas): "Nova loja" ganha a rede (para nível 1); nível 2 só cria na própria rede.
+- Legal: antes de a 2ª rede entrar, atualizar Termos/Privacidade (cada rede = controladora; Bipi Labs = operadora) e trocar `TERMOS_VERSAO`. Na Fase 1, com só a Condor, **não** muda.
+
+## 7. O que a Fase 1 NÃO faz
+Tema/logo por rede, subdomínio, catálogo da rede, importação em massa, painel da rede com pré-cálculo, cobrança. Fica tudo para as fases 2–4.
+
+## 8. Decisões que preciso de você
+1. Aprova **banco compartilhado** como ponto de partida?
+2. Hoje a Regional da Condor vê todas as lojas **do banco**; no novo modelo vê só as da rede dela. Confirma?
+3. Quem é "Bipi Labs" no sistema: só o nível 1 (você), com acesso a todas as redes?
+4. Matrícula repetida entre redes é aceitável (cada rede com sua numeração)?
+5. Posso criar o `bipi-staging` (projeto Supabase novo, gratuito) para ensaiar?
+
+## 9. Próximo passo se aprovado
+Escrever `supabase-multirede-fase1.sql` + SQL de reversão + script de teste de vazamento, rodar no staging, banca (hacker/confuso/sênior/testador/chefe) e só então pedir autorização para produção.
