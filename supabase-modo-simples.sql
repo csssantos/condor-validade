@@ -8,6 +8,7 @@
 --      Com a chave desligada (supabase-modo-simples-desligar.sql) as exigências antigas voltam sozinhas.
 -- Rodar ANTES de publicar o bot e o app novos. Pode rodar de novo: as funções já ajustadas são puladas e só arquiva na PRIMEIRA vez.
 -- Se reaplicar SQL antigo que recria lancar_validade, telegram_enviar_aprovacao, aprovar_produto_novo, _produtos_regras ou _produtos_prox, rode este de novo.
+-- ATENÇÃO: rodar de novo depois de desligar LIGA o modo simples outra vez. Só o controle de "aviso de campanha já enviado" (pedido_avisos) não é copiado.
 -- Se parar com erro, NADA foi alterado (transação).
 begin;
 
@@ -19,7 +20,7 @@ begin
   if p < public.hoje_br() - 365 then raise exception 'validade_invalida'; end if;
 end $$;
 revoke all on function public.modo_simples(), public._simples_data(date) from public, anon;
-grant execute on function public.modo_simples(), public._simples_data(date) to authenticated; -- o gatilho _produtos_regras roda como a pessoa; só devolvem sim/não
+grant execute on function public.modo_simples(), public._simples_data(date) to authenticated, service_role; -- o gatilho _produtos_regras roda como a pessoa; só devolvem sim/não
 
 -- 1) Arquivo (fechado: RLS ligada e sem policy, só o dono do banco lê)
 do $a$
@@ -27,8 +28,8 @@ declare primeira boolean := to_regclass('public.produtos_arquivo') is null; n1 i
 begin
   if not primeira then raise notice 'modo simples: arquivo já existe, nenhum lançamento foi mexido'; return; end if;
   lock table public.produtos, public.aprovacoes_produto in share row exclusive mode;
-  create table public.produtos_arquivo as select p.*, now() as arquivado_em from public.produtos p;
-  create table public.aprovacoes_arquivo as select a.*, now() as arquivado_em from public.aprovacoes_produto a where a.status = 'pendente';
+  create table public.produtos_arquivo as select p.*, now() as arquivado_em, null::timestamptz as restaurado_em from public.produtos p;
+  create table public.aprovacoes_arquivo as select a.*, now() as arquivado_em, null::timestamptz as restaurado_em from public.aprovacoes_produto a where a.status = 'pendente';
   alter table public.produtos_arquivo add primary key (id);
   alter table public.aprovacoes_arquivo add primary key (id);
   alter table public.produtos_arquivo enable row level security;

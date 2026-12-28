@@ -171,7 +171,7 @@ async function supaUpsertCatalogo(barcode, dados) {
     cadastrar_estoque: !!dados.cadastrarEstoque, corredor_deposito: dados.corredorDeposito || null, modulo_deposito: dados.moduloDeposito || null,
     nivel_deposito: dados.nivelDeposito || null, vao_deposito: dados.vaoDeposito || null,
     familia: dados.familia || detectarFamilia(dados.nome) || null
-  }, { onConflict: "barcode,loja_id" });
+  }, { onConflict: "barcode,loja_id", ignoreDuplicates: !!dados.soSeNovo }); // soSeNovo: nunca sobrescreve um cadastro que já existe no servidor
   if (error) { console.error("Erro ao salvar catálogo no Supabase:", error); throw error; }
 }
 

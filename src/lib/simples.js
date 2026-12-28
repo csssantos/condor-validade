@@ -1,6 +1,7 @@
 // Regras do MODO SIMPLES (sem tela, testadas em testes/teste-lib.jsx). As chaves ficam em constantes.js.
 import { DIAS_MAX_SIMPLES, INICIO_SIMPLES, MODO_SIMPLES, SETOR_FOLHA } from "./constantes";
 import { diasRestantes, formatarData } from "./formatos";
+import { eanValido } from "./produto";
 
 /** Última data que dá para lançar hoje (aaaa-mm-dd). */
 function ultimaDataSimples(hoje = new Date()) {
@@ -39,6 +40,29 @@ function verSimples(item) {
   return { ...item, setor: SETOR_FOLHA, subsetor: null, tamanho: null, unidadeMedida: null, precoUnitario: 0, emPromocao: false, precoPromocional: null, lote: null, semLote: false, categoriaGiro: null, politicaTroca: null, familia: null, pedidoTipo: null, pedidoCampanha: null, pedidoValor: null, porPeso: false };
 }
 
+/** Vencido há mais de 30 dias costuma ser ano digitado errado: a tela pede para tocar de novo. */
+const dataSuspeita = (validade) => !!validade && diasRestantes(validade) < -30;
+
+/** O que gravar no catálogo: produto já cadastrado só muda no que a pessoa trocou na tela (nome/foto); desconhecido só entra se ainda não existir. */
+function catalogoSimples({ atual, antes, depois, chave }) {
+  if (atual) {
+    const muda = {};
+    if ((depois.nome || "") !== (antes?.nome || "")) muda.nome = depois.nome;
+    if ((depois.foto || null) !== (antes?.foto || null)) muda.foto = depois.foto || null;
+    return Object.keys(muda).length ? { ...atual, ...muda, soSeNovo: false } : null;
+  }
+  const d = depois, nulo = (k) => d[k] ?? null;
+  return { barcode: chave, nome: d.nome, setor: d.setor, subsetor: d.subsetor || null, foto: d.foto || null, porPeso: false, soSeNovo: true,
+    precoUnitario: nulo("precoUnitario"), tamanho: nulo("tamanho"), unidadeMedida: nulo("unidadeMedida"), categoriaGiro: nulo("categoriaGiro"), politicaTroca: nulo("politicaTroca"), codigoBaseBalanca: nulo("codigoBaseBalanca") };
+}
+
+/** Coletor bipou com o cursor dentro de um campo: separa o código (EAN válido no fim) do que já estava escrito. */
+function codigoNoFim(texto) {
+  const t = String(texto || ""), dig = /\d+$/.exec(t)?.[0] || "";
+  for (const n of [13, 12, 8]) if (dig.length >= n && eanValido(dig.slice(-n))) return { codigo: dig.slice(-n), resto: t.slice(0, -n) };
+  return null;
+}
+
 /** Baixas de antes do recomeço ficam guardadas no banco, mas fora da tela. */
 function historicoVisivel(lista) {
   if (!MODO_SIMPLES) return lista;
@@ -46,4 +70,4 @@ function historicoVisivel(lista) {
   return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false, porPeso: false }));
 }
 
-export { alertasSimples, avaliarLancamentoSimples, ehVencido, historicoVisivel, ultimaDataSimples, verSimples };
+export { alertasSimples, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples };

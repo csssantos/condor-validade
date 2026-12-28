@@ -160,7 +160,7 @@ function PaginaNotificacoes({ T, dark, som, setSom, notifPermission, onToggleNot
           {bloqueada && <div className="px-4 pb-4"><MaisAviso tipo="erro">{ehNativo() ? "Você bloqueou as notificações. Para ativar, abra Configurações do Android → Apps → Bipi → Notificações e volte ao app." : "Você bloqueou as notificações. Para ativar, libere nas configurações do navegador (ícone do cadeado ao lado do endereço) e abra o app de novo."}</MaisAviso></div>}
         </AnimatePresence>
         </DashCard>
-        {resumo && <DashCard T={T} title="Resumo diário" subtitle="O que vence e o que precisa de campanha, todo dia às 7h">{resumo}</DashCard>}
+        {resumo && <DashCard T={T} title="Resumo diário" subtitle={MODO_SIMPLES ? "O que venceu e o que está para vencer, todo dia às 7h" : "O que vence e o que precisa de campanha, todo dia às 7h"}>{resumo}</DashCard>}
         <DashCard T={T} title="Som" subtitle="Feedback ao escanear com a câmera do celular">
           <div className="flex items-center gap-4">
             <MaisBolha cor="#C2570C" dark={dark} tamanho={52}>{som ? <Volume2 size={22} /> : <VolumeX size={22} />}</MaisBolha>

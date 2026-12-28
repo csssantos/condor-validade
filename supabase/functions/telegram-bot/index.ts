@@ -321,7 +321,7 @@ async function proximoPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados,
   const probs = validarVoz({ validade: d.validade ?? null, quantidade: d.quantidade ?? null, porPeso: !!d.porPeso }, hoje()).filter((p: string) => !MODO_SIMPLES || !/já passou/.test(p)); // modo simples registra vencido
   if (MODO_SIMPLES && d.validade) {
     const n = diasAte(d.validade);
-    if (n > DIAS_MAX_SIMPLES || n < -365) probs.push(`A validade ${fmtData(d.validade)} está fora do prazo: só lanço o que vence em até ${DIAS_MAX_SIMPLES} dias ou o que já venceu. Se já venceu, mande a data com o ano (ex.: 20/12/2026).`);
+    if (n > DIAS_MAX_SIMPLES || n < -365) probs.push(`A validade ${fmtData(d.validade)} está fora do prazo: só lanço o que vence em até ${DIAS_MAX_SIMPLES} dias ou o que venceu há menos de 1 ano. Se já venceu, mande a data com o ano (ex.: 20/12/2026).`);
   }
   if (probs.length) {
     if (probs.some((p: string) => /validade/i.test(p))) delete d.validade;
@@ -354,7 +354,7 @@ async function proximoPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados,
   await salvar(s.id, "aguardando_confirmacao", d);
   const { data: loja } = await sb.from("lojas").select("numero_loja").eq("id", ctx.loja_id).maybeSingle();
   const novoTxt = d.novo ? `\n🆕 Produto novo: vai para aprovação de um encarregado\nSetor: ${MODO_SIMPLES ? "OPLS" : d.novo.setor}\nImagem: ${d.novo.fotoUsuario ? "foto enviada por você" : d.novo.foto ? "da internet (confirmada por você)" : "sem imagem"}` : "";
-  const resumo = `${pre}Confira os dados:\n\nProduto: ${d.nome}\nCódigo: ${d.barcode}\nValidade: ${fmtData(d.validade)}${MODO_SIMPLES && diasAte(d.validade) < 0 ? " (VENCIDO)" : ""}\n${d.porPeso || MODO_SIMPLES ? "" : `Lote: ${d.lote ?? "sem lote"}\n`}Quantidade: ${num(d.quantidade)} ${d.porPeso ? "kg" : "unidades"}\n${d.novo || d.porPeso || d.semExtras ? "" : (d.tam ? `Embalagem: ${d.tam} ${d.uni ?? "G"}\n` : "")}${d.novo || d.porPeso || d.semExtras ? "" : d.precoOk ? `Preço: ${d.preco != null ? brl(d.preco) : "não informado"}\n` : ""}${d.trocaOk ? `Troca: ${TXT_TROCA[d.troca ?? "nao_sei"]}\n` : ""}${d.sub ? `Subcategoria: ${d.sub}\n` : ""}Loja: ${loja?.numero_loja ?? "—"}${novoTxt}\n\n${d.novo ? "Confirma o envio para aprovação?" : "Confirma o lançamento?"}`;
+  const resumo = `${pre}Confira os dados:\n\nProduto: ${d.nome}\nCódigo: ${d.barcode}\nValidade: ${fmtData(d.validade)}${MODO_SIMPLES && diasAte(d.validade) < 0 ? ` (VENCIDO há ${-diasAte(d.validade)} dia${diasAte(d.validade) === -1 ? "" : "s"}${diasAte(d.validade) < -30 ? ": confira o ano" : ""})` : ""}\n${d.porPeso || MODO_SIMPLES ? "" : `Lote: ${d.lote ?? "sem lote"}\n`}Quantidade: ${num(d.quantidade)} ${d.porPeso ? "kg" : "unidades"}\n${d.novo || d.porPeso || d.semExtras ? "" : (d.tam ? `Embalagem: ${d.tam} ${d.uni ?? "G"}\n` : "")}${d.novo || d.porPeso || d.semExtras ? "" : d.precoOk ? `Preço: ${d.preco != null ? brl(d.preco) : "não informado"}\n` : ""}${d.trocaOk ? `Troca: ${TXT_TROCA[d.troca ?? "nao_sei"]}\n` : ""}${d.sub ? `Subcategoria: ${d.sub}\n` : ""}Loja: ${loja?.numero_loja ?? "—"}${novoTxt}\n\n${d.novo ? "Confirma o envio para aprovação?" : "Confirma o lançamento?"}`;
   return falar(chat, resumo, [[{ t: "✅ Confirmar", d: `ok:${s.id}` }, { t: "❌ Cancelar", d: `no:${s.id}` }], [{ t: "✏️ Corrigir", d: `fx:${s.id}` }]], "conferir");
 }
 
@@ -556,7 +556,7 @@ async function tratarTexto(ctx: Ctx, chat: number, texto: string) {
   // falou de data mas não deu para entender: avisa (antes ignorava em silêncio e seguia sem a data)
   const falouData = /\b(vence|vencimento|vencer)\b|\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(?:de\s+)?20\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(semAcento(resto).toLowerCase());
   if (falouData && !p.validade && !mb) {
-    const aviso = "Não entendi a data. Envie no formato dia/mês/ano, por exemplo 15/12/2026 (a data precisa existir e não pode ter passado).";
+    const aviso = "Não entendi a data. Envie no formato dia/mês/ano, por exemplo 15/12/2026 (a data precisa existir" + (MODO_SIMPLES ? ")." : " e não pode ter passado).");
     if (!mudou && d.barcode) return falar(chat, aviso, undefined, "atencao"); // sem produto na conversa, o aviso não pode impedir a busca do produto
     await falar(chat, aviso, undefined, "atencao");
   }

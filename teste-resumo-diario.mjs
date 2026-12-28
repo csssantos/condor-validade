@@ -24,6 +24,7 @@ t("texto traz setor, contagens, itens e como desligar", () => { const x = F.text
 t("linha zerada não aparece", () => { const x = F.textoTelegram(F.normalizar({ ...base, vencidos: 0, aprovacoes: 0 })); assert.ok(!x.includes("Vencidos no estoque") && !x.includes("aprovação")); });
 t("nome de produto com link/controle é limpo", () => { const r = F.normalizar({ ...base, nome: "Ana\n http://ruim.com", top: [{ ...base.top[0], nome: "X‮evil www.ruim.com y@z.com" }] }); const x = F.textoTelegram(r); assert.ok(!/ruim|http|@|‮/.test(x), x); });
 t("vencido não diz 'SEM campanha' (não cabe campanha)", () => { assert.ok(!F.linhaTop({ nome: "A", dias: -2, validade: "2026-11-12", lote: null, quantidade: 1, pedido: false }).includes("SEM campanha")); });
+t("modo simples: sem lote, campanha e setor", () => { const r = F.normalizar(base, true); for (const x of [F.textoTelegram(r), F.corpoPush(r), F.mensagemEmail(r), JSON.stringify(F.detalhesEmail(r))]) assert.ok(!/campanha|lote|Mercearia/i.test(x), x); });
 t("push cabe e resume", () => { const p = F.corpoPush(F.normalizar(base)); assert.ok(p.length <= 180 && p.includes("vencido") && p.includes("sem campanha")); });
 t("e-mail: mensagem e detalhes", () => { const r = F.normalizar(base); assert.ok(F.mensagemEmail(r).includes("Mais → Notificações")); const d = F.detalhesEmail(r); assert.ok(d.length >= 6 && d.every((p) => p.length === 2)); });
 

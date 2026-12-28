@@ -239,7 +239,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
       )}
       {!onBaixa && (status.level === "expired" || status.d <= 10) && (
         <p style={{ background: T.chipBg, color: T.subtext }} className="rounded-2xl px-3.5 py-2.5 text-[0.7188rem] leading-snug">
-          {MODO_SIMPLES ? "Baixa e exclusão" : "Baixa, exclusão e pedido de campanha"} deste produto (setor {item.setor}) são feitas pelo encarregado desse setor ou por cargo acima.
+          {MODO_SIMPLES ? "Baixa e exclusão deste produto são feitas pelo encarregado responsável ou por cargo acima." : `Baixa, exclusão e pedido de campanha deste produto (setor ${item.setor}) são feitas pelo encarregado desse setor ou por cargo acima.`}
         </p>
       )}
     </div>

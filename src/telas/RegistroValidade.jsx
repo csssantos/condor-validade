@@ -1,5 +1,5 @@
 // Pasta "Registro": exporta os lançamentos na folha oficial de registro de validade (ver lib/folhaRegistro.js).
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, ImagePlus, Loader2, Share2 } from "lucide-react";
 import { BLUE, BLUE_DARK, RED, RED_DARK } from "../lib/constantes";
 import { FOLHA, gerarPDFRegistro, montarFolhas } from "../lib/folhaRegistro";
@@ -22,8 +22,15 @@ function Folha({ formas }) {
 }
 
 function RegistroValidadeView({ T, items, nomeUsuario, showToast }) {
-  const vencidos = useMemo(() => items.filter((i) => i.validade && ehVencido(i.validade)), [items]);
-  const aVencer = useMemo(() => items.filter((i) => i.validade && !ehVencido(i.validade)), [items]);
+  const [data, setData] = useState(hojeISOLocal);
+  useEffect(() => { // virou o dia com a tela aberta: refaz as listas e a data da folha
+    const conferir = () => setData(hojeISOLocal());
+    const t = setInterval(conferir, 30000);
+    document.addEventListener("visibilitychange", conferir);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", conferir); };
+  }, []);
+  const vencidos = useMemo(() => items.filter((i) => i.validade && ehVencido(i.validade)), [items, data]);
+  const aVencer = useMemo(() => items.filter((i) => i.validade && !ehVencido(i.validade)), [items, data]);
   const [tipo, setTipo] = useState(null); // null = o app escolhe
   const vencido = (tipo ?? (aVencer.length || !vencidos.length ? "a_vencer" : "vencido")) === "vencido";
   const itens = vencido ? vencidos : aVencer;
@@ -31,7 +38,6 @@ function RegistroValidadeView({ T, items, nomeUsuario, showToast }) {
   const [logo, setLogo] = useState(lerLogo);
   const [gerando, setGerando] = useState(false);
   const logoRef = useRef(null);
-  const data = hojeISOLocal();
   const dados = { itens, vencido, auditor, data, logo };
   const folhas = montarFolhas(dados);
   const podeCompartilhar = typeof navigator !== "undefined" && !!navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(["x"], "x.pdf", { type: "application/pdf" })] }); } catch { return false; } })();

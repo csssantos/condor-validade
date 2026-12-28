@@ -77,6 +77,7 @@ Deno.serve(async (req: Request) => {
   if (!(await dentroDoLimite("global", "resumo_diario_exec", 3))) return resp({ erro: "limite" }, 429);
 
   const { data: dests, error: eD } = await sb.rpc("resumo_diario_destinatarios");
+  let simples = false; try { const m = await sb.rpc("modo_simples"); simples = !m.error && m.data === true; } catch { /* função ausente: texto completo */ }
   if (eD) { console.error("resumo-diario: destinatarios", eD.message); return resp({ erro: "falha_interna" }, 500); }
   const inicio = Date.now();
   const total = { telegram: 0, push: 0, email: 0, falhas: 0, sem_conteudo: 0, ja_enviado: 0 };
@@ -85,7 +86,7 @@ Deno.serve(async (req: Request) => {
     try {
       const { data: bruto, error: eC } = await sb.rpc("resumo_diario_calcular", { p_usuario: d.usuario_id });
       if (eC) { total.falhas++; continue; }
-      const r = normalizar(bruto);
+      const r = normalizar(bruto, simples);
       if (!r || !temConteudo(r)) { total.sem_conteudo++; continue; }
       const marca = { assets: "https://app.usebipi.com/email", nome: "Bipi Tech", suporte: "" };
       const tarefas: [string, boolean, () => Promise<boolean>][] = [

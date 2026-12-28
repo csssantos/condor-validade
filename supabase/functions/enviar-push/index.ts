@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
       const { data, error } = await q;
       if (error) throw error;
       inscricoes = data || [];
-      payload = montarPayloadProduto(prod);
+      payload = montarPayloadProduto(prod, await modoSimples(supabase));
     }
 
     const resultados = await Promise.allSettled(
@@ -127,14 +127,16 @@ async function dentroDoLimite(sb: any, chave: string, bucket: string, max: numbe
 function resposta(req: Request, corpo: unknown, status = 200) {
   return new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders(req), "Content-Type": "application/json" } });
 }
-function montarPayloadProduto(produto: any) {
+// modo simples (chave no banco): sem setor e sem valor no aviso. Função ausente = texto completo de sempre.
+async function modoSimples(sb: any) { try { const { data, error } = await sb.rpc("modo_simples"); return !error && data === true; } catch { return false; } }
+function montarPayloadProduto(produto: any, simples = false) {
+  const resto = simples ? "" : ` · Setor ${produto.setor} · Valor estimado ${formatarMoeda((Number(produto.quantidade) || 1) * (Number(produto.preco_unitario) || 0))}`;
   const dias = Math.round((new Date(produto.validade + "T00:00:00").getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
-  const valor = (Number(produto.quantidade) || 1) * (Number(produto.preco_unitario) || 0);
   return JSON.stringify({
     title: `⚠️ ${produto.nome}`,
     body: dias < 0 ? "Produto vencido — retire de venda e siga a orientação do encarregado do setor."
-      : dias === 0 ? `Vence hoje · Setor ${produto.setor} · Valor estimado ${formatarMoeda(valor)}`
-      : `Vence em ${dias} dia(s) · Setor ${produto.setor} · Valor estimado ${formatarMoeda(valor)}`,
+      : dias === 0 ? `Vence hoje${resto}`
+      : `Vence em ${dias} dia(s)${resto}`,
     selo: dias < 0 ? "VENCIDO" : dias === 0 ? "VENCE HOJE" : dias === 1 ? "VENCE AMANHÃ" : `VENCE EM ${dias} DIAS`,
     cor: dias <= 3 ? "vermelho" : "ambar",
     icon: "/icon-192.png", image: produto.foto || undefined, tag: `produto-${produto.id}`,

@@ -38,7 +38,7 @@ import { HomeView, ProdutosDashboard } from "./telas/Home";
 import { ExpiryView } from "./telas/Lancamento";
 import { LancamentoSimples } from "./telas/LancamentoSimples";
 import { RegistroValidadeView } from "./telas/RegistroValidade";
-import { historicoVisivel, verSimples } from "./lib/simples";
+import { catalogoSimples, historicoVisivel, verSimples } from "./lib/simples";
 import { ProductDetailModal } from "./telas/ProdutoDetalhe";
 import { TorreControleView } from "./telas/RedeTorre";
 import { RelatoriosView } from "./telas/Relatorios";
@@ -922,6 +922,11 @@ function AppInner() {
     // então o cadastro é feito por um "código-base" (5 dígitos do meio), compartilhado entre todas as
     // pesagens do mesmo produto, mesmo que o código completo escaneado nunca se repita.
     const balanca = parseCodigoBalanca(clean, configBalanca);
+    if (MODO_SIMPLES && flow === "confirm") { // bipou com um lançamento aberto
+      if ((balanca ? `bal:${balanca.codigoBase}` : clean) === pendingBarcode) return; // o mesmo produto: não muda nada
+      if (guardaVoltar.fn && !guardaVoltar.fn()) return false; // tem dado digitado e a pessoa preferiu continuar nele
+    }
+    if (MODO_SIMPLES) { clearTimeout(toastTimerRef.current); setToast(null); } // o aviso anterior cobriria o botão Lançar
     if (balanca) {
       playBeep(prefs.som);
       if (MODO_SIMPLES) { setEditingItemId(null); setPendingBarcode(`bal:${balanca.codigoBase}`); setDraftProduct({ nome: "", setor: "", foto: null, ...(catalog[`bal:${balanca.codigoBase}`] || {}), codigoBaseBalanca: balanca.codigoBase }); setIntencaoFluxo("validade"); setFlow("confirm"); return; }
@@ -1104,11 +1109,9 @@ function AppInner() {
   // que já existiam no cadastro (preço, gramagem...) continuam guardados como estavam.
   function salvarLancamentoSimples({ produto, dados }) {
     const completo = { ...draftProduct, ...produto };
-    const chave = chaveCatalogo(pendingBarcode, completo), atual = catalog[chave];
-    if (!atual || atual.nome !== completo.nome || atual.setor !== completo.setor || (atual.foto || null) !== (completo.foto || null)) {
-      const base = atual || {}, de = (k, p = null) => base[k] ?? completo[k] ?? p;
-      const entrada = { ...base, barcode: chave, nome: completo.nome, setor: completo.setor, subsetor: completo.subsetor || null, foto: completo.foto || null,
-        porPeso: !!base.porPeso, precoUnitario: de("precoUnitario"), tamanho: de("tamanho"), unidadeMedida: de("unidadeMedida"), categoriaGiro: de("categoriaGiro"), politicaTroca: de("politicaTroca"), codigoBaseBalanca: de("codigoBaseBalanca") };
+    const chave = chaveCatalogo(pendingBarcode, completo);
+    const entrada = catalogoSimples({ atual: catalog[chave], antes: draftProduct, depois: completo, chave });
+    if (entrada) {
       setCatalog((prev) => ({ ...prev, [chave]: entrada }));
       gravarCatalogo(chave, entrada);
     }
@@ -1599,7 +1602,7 @@ function AppInner() {
         onScan={ehDesktop ? null : () => setFlow("scan")} onSair={sair} />
       <Header T={T} flow={flow} tab={tab} nomeUsuario={perfil?.nome} busca={search}
         onBusca={(v) => { setSearch(v); if (tab !== "produtos" || flow !== null) { if (flow !== null) resetFlow(); setSetorAtivo(null); setTab("produtos"); } }}
-        onBack={flow === "expiry" && !editingItemId ? () => setFlow("confirm") : resetFlow}
+        onBack={flow === "expiry" && !editingItemId ? () => setFlow("confirm") : () => { if (MODO_SIMPLES && guardaVoltar.fn && !guardaVoltar.fn()) return; resetFlow(); }}
         dark={dark}
         setDark={(fn) => setPrefs((p) => { const d = typeof fn === "function" ? fn(dark) : fn; return { ...p, tema: d ? "escuro" : "claro" }; })}
         notifPermission={notifPermission} onToggleNotif={toggleNotificacoes} onDesativarNotif={desativarNotificacoes}
@@ -1612,6 +1615,7 @@ function AppInner() {
         {MODO_SIMPLES && flow === "confirm" && (
           <LancamentoSimples key={`${pendingBarcode}|${editingItemId || ""}`} T={T} barcode={pendingBarcode} product={draftProduct} items={items}
             conhecido={!!catalog[chaveCatalogo(pendingBarcode, draftProduct)]} editing={editingItemId ? items.find((i) => i.id === editingItemId) : null}
+            setorDaPessoa={nivelUsuario === 5 ? perfil?.setor : null} onBipar={handleBarcodeCaptured}
             onCancel={resetFlow} onSave={salvarLancamentoSimples} />
         )}
         {!MODO_SIMPLES && flow === "confirm" && (

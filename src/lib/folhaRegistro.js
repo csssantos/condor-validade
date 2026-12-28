@@ -8,13 +8,19 @@ const EMPRESA = "GRUPO ZONTA", CODIGO = "Código: FOR.GDR.PRV.001", VERSAO = "Ve
 const X = 10, LARG = 190, CINZA = "#595959";
 const COLUNAS = [["Item", 10], ["Setor", 26], ["Descrição", 100], ["Vencimento", 28], ["Quantidade", 26]];
 
-const cortar = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
-/** Descrição sempre cabe na célula: até 46 letras em uma linha; maior vira duas linhas menores. */
+// largura aproximada (para mais) da Helvetica, em mm: letra larga conta mais que "i"
+const LETRA = (c) => (/[WM@%]/.test(c) ? 0.95 : /[A-ZÀ-Þ]/.test(c) ? 0.75 : /[mw]/.test(c) ? 0.84 : /[ijl.,:;'| ]/.test(c) ? 0.3 : 0.57);
+const larguraTexto = (t, tam) => [...t].reduce((s, c) => s + LETRA(c), 0) * tam * 0.3528;
+const limpar = (t) => String(t || "").replace(/[^\x20-\x7E\u00A0-\u00FF]/g, " ").replace(/\s+/g, " ").trim(); // a fonte do PDF não tem emoji
+function cortar(t, tam, mm) { if (larguraTexto(t, tam) <= mm) return t; let s = t; while (s && larguraTexto(s + "...", tam) > mm) s = s.slice(0, -1); return s.trimEnd() + "..."; }
+/** Descrição sempre cabe na célula: uma linha se couber; senão, duas linhas menores. */
 function linhasDescricao(nome) {
-  const t = String(nome || "").replace(/\s+/g, " ").trim();
-  if (t.length <= 46) return { tam: 9, linhas: [t] };
-  const max = 58; let i = t.lastIndexOf(" ", max); if (i < 20) i = max;
-  return { tam: 7, linhas: [t.slice(0, i).trim(), cortar(t.slice(i).trim(), max)] };
+  const t = limpar(nome), mm = 97;
+  if (larguraTexto(t, 9) <= mm) return { tam: 9, linhas: [t] };
+  let max = t.length; while (larguraTexto(t.slice(0, max), 7) > mm) max--;
+  if (max === t.length) return { tam: 7, linhas: [t] };
+  let i = t.lastIndexOf(" ", max); if (i < 20) i = max;
+  return { tam: 7, linhas: [t.slice(0, i).trim(), cortar(t.slice(i).trim(), 7, mm)] };
 }
 
 /** itens: [{nome, validade, quantidade}] já do mesmo tipo. Devolve uma lista de folhas; cada folha é uma lista de formas. */
@@ -40,7 +46,7 @@ function montarFolhas({ itens, vencido, auditor, data, logo }) {
       txt("[", X + dx, 36, 11, { neg: true }); txt("]", X + dx + 7, 36, 11, { neg: true }); txt(r, X + dx + 10, 36, 11, { neg: true });
       if (marcado) txt("X", X + dx + 4.2, 36, 11, { neg: true, al: "middle" });
     });
-    txt("Nome Auditor:", X + 79.5, 31.4, 8.5, { neg: true }); txt(cortar(String(auditor || "").trim(), 32), X + 79.5, 38.4, 10);
+    txt("Nome Auditor:", X + 79.5, 31.4, 8.5, { neg: true }); txt(cortar(limpar(auditor), 10, 68), X + 79.5, 38.4, 10);
     txt("Data:", X + 150.5, 31.4, 8.5, { neg: true }); txt(formatarData(data), X + 150.5, 38.4, 10);
     // tabela
     const y0 = 45, hc = 6, hl = 7;

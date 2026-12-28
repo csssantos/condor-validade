@@ -6,8 +6,8 @@ import { parseCodigoBalanca, celulaCSV, celulaPlanilha } from "../src/lib/utilid
 import { textoFaixaOffline, textoFaixaPendente, contarFilaRonda, CHAVE_FILA_RONDA, contarFilaDaPessoa, filaEnviando, erroDeRede, definirUsuarioFila, enfileirar, lerFila, gravarFila, processarFila, limparFilaOrfa } from "../src/lib/fila";
 import { etapasDoTutorial } from "../src/componentes/TutorialBipi";
 import { MODO_SIMPLES } from "../src/lib/constantes";
-import { alertasSimples, avaliarLancamentoSimples, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
-import { montarFolhas } from "../src/lib/folhaRegistro";
+import { alertasSimples, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
+import { linhasDescricao, montarFolhas } from "../src/lib/folhaRegistro";
 import { isoParaBR, brParaISO, mascaraData } from "../src/componentes/CampoData";
 
 let ok = 0, falhas = 0;
@@ -190,6 +190,13 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   igual("simples: editar sem mudar a validade longa passa", av({ validade: isoDaqui(40), validadeAnterior: isoDaqui(40) }).ok, true);
   igual("simples: última data = hoje + 10 (vira o mês e o ano)", ultimaDataSimples(new Date(2026, 11, 28)), "2027-01-07");
   igual("simples: alertas cabem antes do vencimento", [alertasSimples(isoDaqui(10)), alertasSimples(isoDaqui(4)).padrao, alertasSimples(isoDaqui(1)).padrao, alertasSimples(isoDaqui(-3)).padrao], [{ opcoes: [7, 5, 3, 2, 1], padrao: [5, 2, 1] }, [2, 1], [1], [1]]);
+  const cat = { barcode: "1", nome: "A", setor: "Padaria", foto: "f", precoUnitario: 9, tamanho: "5" };
+  igual("simples: lote com foto/nome antigos não mexe no catálogo", catalogoSimples({ atual: cat, antes: { nome: "VELHO", foto: null }, depois: { nome: "VELHO", foto: null, setor: "X" }, chave: "1" }), null);
+  igual("simples: catálogo muda só no que a pessoa trocou", catalogoSimples({ atual: cat, antes: { nome: "A", foto: "f" }, depois: { nome: "A", foto: "g", setor: "X" }, chave: "1" }), { ...cat, foto: "g", soSeNovo: false });
+  igual("simples: produto desconhecido nunca sobrescreve o servidor", catalogoSimples({ atual: undefined, antes: { nome: "" }, depois: { nome: "B", setor: "Padaria" }, chave: "2" }).soSeNovo, true);
+  igual("simples: código bipado dentro do campo", [codigoNoFim("17891000315507"), codigoNoFim("IOGURTE 7891000315507"), codigoNoFim("12345"), codigoNoFim("LEITE 1L")], [{ codigo: "7891000315507", resto: "1" }, { codigo: "7891000315507", resto: "IOGURTE " }, null, null]);
+  igual("simples: ano errado pede confirmação", [-31, -30, 0, 5].map((d) => dataSuspeita(isoDaqui(d))), [true, false, false, false]);
+  igual("folha: texto largo é cortado, emoji sai", [linhasDescricao("W".repeat(90)).linhas[1].endsWith("..."), linhasDescricao("LEITE 🥛 1L").linhas], [true, ["LEITE 1L"]]);
   igual("folha: hoje é a vencer, ontem é vencido", [ehVencido(isoDaqui(0)), ehVencido(isoDaqui(-1))], [false, true]);
   const itens = Array.from({ length: 31 }, (_, k) => ({ nome: k === 5 ? "IOGURTE NATURAL INTEGRAL COM PEDACOS DE FRUTAS VERMELHAS E MEL BANDEJA COM SEIS UNIDADES PROMOCIONAL" : `PRODUTO ${k}`, validade: k ? isoDaqui(5) : isoDaqui(1), quantidade: k + 1 }));
   const f = montarFolhas({ itens, vencido: false, auditor: "Cauã", data: "2026-12-28" }), tx = (p) => p.filter((o) => o.t === "txt").map((o) => o.s);
