@@ -66,7 +66,7 @@ function eanOk(c: string) {
 }
 
 // Etiqueta de balança: "2" + 5 números do produto (sem o zero da frente). IGUAL a codigoDaEtiqueta de src/lib/utilidades.js
-const codigoDaEtiqueta = (codigo: string) => (/^2\d{12}$/.test(codigo || "") ? codigo.slice(1, 6).replace(/^0/, "") : "");
+const codigoDaEtiqueta = (codigo: string) => (/^2(?!00000)\d{12}$/.test(codigo || "") ? codigo.slice(1, 6).replace(/^0/, "") : "");
 
 // ---------- Produto novo: nome e imagem da internet (Open Food Facts, base pública; só o código de barras é enviado) ----------
 const hostOk = (u: string) => { try { const x = new URL(u); return x.protocol === "https:" && (x.hostname === "openfoodfacts.org" || x.hostname.endsWith(".openfoodfacts.org")); } catch { return false; } };

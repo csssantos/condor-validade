@@ -13,7 +13,7 @@ import { CartaoGrade, LinhaProduto } from "../componentes/ui";
 import { BLUE, BLUE_DARK, BLUE_SOFT, LOGO_SRC, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, agruparItensPorProduto, ehPerecivel } from "../lib/constantes";
 import { formatarData, formatarMoeda, getStatus, statusStyles, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
-import { calcularPrioridade, codigoVisivel, sanitizarTexto } from "../lib/utilidades";
+import { calcularPrioridade, codigoDaEtiqueta, codigoVisivel, sanitizarTexto } from "../lib/utilidades";
 
 // ============ Home ============
 // Item 33: busca "inteligente" — entende algumas expressões em linguagem natural, além de nome/código
@@ -33,7 +33,7 @@ function interpretarBusca(query, item) {
   if (abaixo) return valor < Number(abaixo[1]);
   if (/sem\s*troca/.test(q)) return item.politicaTroca === "sem_troca";
 
-  return item.nome.toLowerCase().includes(q) || item.barcode.includes(q);
+  return item.nome.toLowerCase().includes(q) || item.barcode.includes(q) || (!!codigoDaEtiqueta(q) && item.barcode === `bal:${codigoDaEtiqueta(q)}`);
 }
 
 // ============ Produtos monitorados — versão dashboard (PC) ============

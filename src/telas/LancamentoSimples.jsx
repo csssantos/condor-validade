@@ -75,7 +75,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
   useEffect(() => () => clearTimeout(campoRef.current.timer), []);
   function aoDigitar(texto, anterior, gravar) {
     const c = campoRef.current;
-    if (!c.timer || texto.length <= anterior.length || texto.length - anterior.length > 6) c.antes = anterior; // começou agora, trocou o campo inteiro ou o código entrou de uma vez
+    if (!c.timer || texto.length <= anterior.length || (texto.length - anterior.length > 6 && codigoNoFim(texto))) c.antes = anterior; // começou agora, trocou o campo inteiro ou o código entrou de uma vez
     gravar(texto);
     clearTimeout(c.timer);
     const inteiro = (codigoNoFim(texto)?.codigo.length || 0) === 13; // código menor pode ser só o começo de um EAN-13 que ainda está chegando

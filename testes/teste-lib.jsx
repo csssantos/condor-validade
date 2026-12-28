@@ -74,6 +74,7 @@ igual("máscara parcial", mascaraData("151"), "15/1");
 // balança
 igual("balança peso", parseCodigoBalanca("2040640012345", { prefixos: ["20"], tipoValor: "peso" }), { ehBalanca: true, codigoBase: "4064", pesoKg: 1.234, precoEmbutido: null });
 igual("balança: etiqueta do bacon (foto do dono)", [parseCodigoBalanca("2572260011051").codigoBase, parseCodigoBalanca("2572260011051").precoEmbutido, codigoVisivel("bal:57226"), eanValido("2572260011051")], ["57226", 11.05, "57226", true]);
+igual("balança: preço zero vale, código zerado não", [parseCodigoBalanca("2572260000000").codigoBase, parseCodigoBalanca("2000000012345")], ["57226", null]);
 igual("balança prefixo errado", parseCodigoBalanca("7891000315507", { prefixos: ["20"], tipoValor: "peso" }), null);
 // planilha/CSV não executa fórmula
 igual("csv fórmula", celulaCSV("=HYPERLINK(1)"), "'=HYPERLINK(1)");

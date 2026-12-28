@@ -95,7 +95,7 @@ const CONFIG_BALANCA_PADRAO = { prefixos: ["20", "21", "22", "23", "24", "25", "
 
 // Etiqueta de balança da rede (igual ao Bipi Radar): "2" + 5 números do produto + ... + preço ou peso. O código do produto são os 5
 // números depois do 2; se começar com 0, o zero sai e ficam 4 (2572260011051 → 57226; 2040640… → 4064).
-const codigoDaEtiqueta = (codigo) => (/^2\d{12}$/.test(codigo || "") ? codigo.slice(1, 6).replace(/^0/, "") : "");
+const codigoDaEtiqueta = (codigo) => (/^2(?!00000)\d{12}$/.test(codigo || "") ? codigo.slice(1, 6).replace(/^0/, "") : "");
 // código para mostrar na tela: a etiqueta de balança é guardada como "bal:57226"
 const codigoVisivel = (barcode) => String(barcode || "").replace(/^bal:/, "");
 
@@ -104,9 +104,8 @@ function parseCodigoBalanca(codigo, config) {
   if (!codigo || codigo.length !== 13 || !/^\d{13}$/.test(codigo)) return null;
   if (!cfg.prefixos.includes(codigo.slice(0, 2))) return null;
   const codigoBase = codigoDaEtiqueta(codigo);
-  if (!codigoBase || /^0+$/.test(codigoBase)) return null;
+  if (!codigoBase) return null;
   const valorNumerico = Number(codigo.slice(7, 12));
-  if (Number.isNaN(valorNumerico) || valorNumerico <= 0) return null;
   if (cfg.tipoValor === "preco") return { ehBalanca: true, codigoBase, pesoKg: null, precoEmbutido: valorNumerico / 100 };
   return { ehBalanca: true, codigoBase, pesoKg: valorNumerico / 1000, precoEmbutido: null };
 }

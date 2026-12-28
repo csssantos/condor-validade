@@ -931,6 +931,11 @@ function AppInner() {
     // Item 8: código de balança (peso/preço embutido) — cada pesagem gera um código FINAL diferente,
     // então o cadastro é feito por um "código-base" (5 dígitos do meio), compartilhado entre todas as
     // pesagens do mesmo produto, mesmo que o código completo escaneado nunca se repita.
+    if (MODO_SIMPLES && /^\d{4,5}$/.test(clean) && !catalog[clean] && catalog[`bal:${clean}`]) { // código curto da etiqueta digitado à mão
+      if (`bal:${clean}` === pendingBarcode && flow === "confirm") return;
+      if (flow === "confirm" && guardaVoltar.fn && !guardaVoltar.fn()) return false;
+      playBeep(prefs.som); setEditingItemId(null); setPendingBarcode(`bal:${clean}`); setDraftProduct({ ...catalog[`bal:${clean}`], codigoBaseBalanca: clean }); setIntencaoFluxo("validade"); setFlow("confirm"); return;
+    }
     const balanca = eanValido(clean) ? parseCodigoBalanca(clean, configBalanca) : null; // dígito verificador errado = leitura ruim, não vira outro produto
     if (MODO_SIMPLES && flow === "confirm") { // bipou com um lançamento aberto
       if ((balanca ? `bal:${balanca.codigoBase}` : clean) === pendingBarcode) return; // o mesmo produto: não muda nada
