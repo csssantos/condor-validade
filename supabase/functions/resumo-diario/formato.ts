@@ -1,6 +1,6 @@
 // Textos do resumo diário (puro, sem rede): usado pela Edge Function `resumo-diario` e pelo teste (teste-resumo-diario.mjs).
 // Tudo que vem do banco (nome da pessoa, nome do produto, lote) passa por `limpaTxt`: sem controle, sem endereço, com tamanho máximo.
-export type Top = { nome: string; dias: number; validade: string; lote: string | null; quantidade: number | null; pedido: boolean };
+export type Top = { nome: string; dias: number; validade: string; lote: string | null; quantidade: number | null; kg?: boolean; pedido: boolean };
 export type Resumo = { vencidos: number; hoje: number; amanha: number; ate10: number; sem_pedido: number; aprovacoes: number; top: Top[]; nome: string; setor: string | null; hoje_data: string; simples?: boolean };
 
 export const limpaTxt = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, " ").replace(/https?:\/\/\S+|www\.\S+|\S+@\S+|@\w{3,}|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|br|io|app|me|ly|co|gg|xyz|info|link)\b\S*/gi, "[removido]").replace(/\s+/g, " ").trim().slice(0, n);
@@ -12,7 +12,7 @@ export function normalizar(r: any, simples = false): Resumo | null { // simples 
   if (!r || typeof r !== "object") return null;
   const top: Top[] = (Array.isArray(r.top) ? r.top : []).slice(0, 5).map((t: any) => ({
     nome: limpaTxt(t?.nome, 60) || "Produto", dias: Number.isFinite(Number(t?.dias)) ? Number(t.dias) : 0, validade: String(t?.validade ?? "").slice(0, 10),
-    lote: t?.lote ? limpaTxt(t.lote, 20) : null, quantidade: t?.quantidade == null ? null : num(t.quantidade), pedido: t?.pedido === true,
+    lote: t?.lote ? limpaTxt(t.lote, 20) : null, quantidade: t?.quantidade == null ? null : t?.por_peso === true ? Math.round(Math.max(0, Number(t.quantidade) || 0) * 1000) / 1000 : num(t.quantidade), kg: t?.por_peso === true, pedido: t?.pedido === true,
   }));
   return { vencidos: num(r.vencidos), hoje: num(r.hoje), amanha: num(r.amanha), ate10: num(r.ate10), sem_pedido: num(r.sem_pedido), aprovacoes: num(r.aprovacoes), top,
     nome: limpaTxt(r.nome, 40), setor: r.setor && !simples ? limpaTxt(r.setor, 40) : null, hoje_data: String(r.hoje_data ?? "").slice(0, 10), simples };
@@ -22,8 +22,8 @@ export const temConteudo = (r: Resumo) => r.vencidos + r.ate10 + r.aprovacoes > 
 
 const quando = (d: number) => (d < 0 ? "vencido" : d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : `vence em ${d} dias`);
 export function linhaTop(t: Top, simples = false) {
-  if (simples) return `• ${t.nome} · ${fmtDia(t.validade)} (${quando(t.dias)})${t.quantidade != null ? ` · ${t.quantidade} un` : ""}`;
-  return `• ${t.nome} · ${fmtDia(t.validade)} (${quando(t.dias)}) · ${t.lote ? "lote " + t.lote : "sem lote"}${t.quantidade != null ? ` · ${t.quantidade} un` : ""}${t.pedido ? " · campanha ✓" : t.dias >= 0 ? " · SEM campanha" : ""}`;
+  if (simples) return `• ${t.nome} · ${fmtDia(t.validade)} (${quando(t.dias)})${t.quantidade != null ? ` · ${String(t.quantidade).replace(".", ",")} ${t.kg ? "kg" : "un"}` : ""}`;
+  return `• ${t.nome} · ${fmtDia(t.validade)} (${quando(t.dias)}) · ${t.lote ? "lote " + t.lote : "sem lote"}${t.quantidade != null ? ` · ${String(t.quantidade).replace(".", ",")} ${t.kg ? "kg" : "un"}` : ""}${t.pedido ? " · campanha ✓" : t.dias >= 0 ? " · SEM campanha" : ""}`;
 }
 export function linhasContagem(r: Resumo): string[] {
   const l: string[] = [];

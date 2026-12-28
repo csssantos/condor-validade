@@ -16,7 +16,7 @@ const ERROS_APROVACAO = {
   motivo_invalido: "Escreva o motivo (5 a 300 caracteres).", validade_vencida: "A validade lançada já venceu. Recuse o pedido e explique o motivo.",
   produto_nao_encontrado: "Produto não encontrado.", usuario_fora_da_loja: "Quem lançou não está mais ativo nesta loja. Recuse o pedido.",
   validade_muito_proxima: "A validade lançada agora está a 2 dias ou menos. Recuse o pedido e explique o motivo.", lote_obrigatorio_telegram: "O pedido não tem lote. Recuse o pedido e explique o motivo.", ean_invalido: "O código de barras não é um código válido (EAN-8, UPC-A ou EAN-13). Recuse o pedido e explique o motivo.",
-  validade_longe: "A validade lançada passa de 10 dias. Recuse o pedido e explique o motivo.", gramagem_invalida: "Informe a gramagem (número maior que zero).", unidade_invalida: "Escolha a unidade da gramagem.", preco_invalido: "Informe o preço (de R$ 0,01 a R$ 5.000).", subsetor_invalido: "Escolha a subcategoria.",
+  validade_longe: "A validade lançada passa de 15 dias. Recuse o pedido e explique o motivo.", gramagem_invalida: "Informe a gramagem (número maior que zero).", unidade_invalida: "Escolha a unidade da gramagem.", preco_invalido: "Informe o preço (de R$ 0,01 a R$ 5.000).", subsetor_invalido: "Escolha a subcategoria.",
 };
 
 function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) {

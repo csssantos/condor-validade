@@ -4,7 +4,7 @@
 --   2) ARQUIVA os lançamentos atuais: copia produtos e pedidos de aprovação PENDENTES para tabelas de arquivo e tira das tabelas em uso.
 --      Nada é perdido: supabase-modo-simples-restaurar.sql devolve tudo. Catálogo, histórico, auditoria e usuários NÃO mudam;
 --   3) com a chave ligada, o lançamento pelo Telegram não exige lote e a aprovação de produto novo não exige gramagem, preço e subcategoria.
---      O lançamento passa a aceitar produto vencido e a barrar o que vence em mais de 10 dias (validade_longe).
+--      O lançamento passa a aceitar produto vencido e a barrar o que vence em mais de 15 dias (validade_longe).
 --      Com a chave desligada (supabase-modo-simples-desligar.sql) as exigências antigas voltam sozinhas.
 -- Rodar ANTES de publicar o bot e o app novos. Pode rodar de novo: as funções já ajustadas são puladas e só arquiva na PRIMEIRA vez.
 -- Se reaplicar SQL antigo que recria lancar_validade, telegram_enviar_aprovacao, aprovar_produto_novo, _produtos_regras ou _produtos_prox, rode este de novo.
@@ -13,10 +13,10 @@
 begin;
 
 create or replace function public.modo_simples() returns boolean language sql stable set search_path = public as $$ select true $$;
--- Data permitida no modo simples: já vencido (até 1 ano) ou vence em até 10 dias.
+-- Data permitida no modo simples: já vencido (até 1 ano) ou vence em até 15 dias.
 create or replace function public._simples_data(p date) returns void language plpgsql stable set search_path = public as $$
 begin
-  if p > public.hoje_br() + 10 then raise exception 'validade_longe'; end if;
+  if p > public.hoje_br() + 15 then raise exception 'validade_longe'; end if;
   if p < public.hoje_br() - 365 then raise exception 'validade_invalida'; end if;
 end $$;
 revoke all on function public.modo_simples(), public._simples_data(date) from public, anon;

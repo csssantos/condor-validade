@@ -20,7 +20,7 @@ function produtoFromRow(r) {
   return {
     lancadoPorId: r.lancado_por_id || null,
     id: r.id, barcode: r.barcode, nome: r.nome, setor: r.setor, subsetor: r.subsetor || null, foto: r.foto,
-    quantidade: r.quantidade, precoUnitario: Number(r.preco_unitario) || 0, porPeso: !!r.por_peso,
+    quantidade: r.quantidade == null ? r.quantidade : Number(r.quantidade), precoUnitario: Number(r.preco_unitario) || 0, porPeso: !!r.por_peso,
     tamanho: r.tamanho || null, unidadeMedida: r.unidade_medida || null,
     corredor: r.corredor || null, ladoCorredor: r.lado_corredor || null, modulo: r.modulo || null, prateleira: r.prateleira || null,
     categoriaGiro: r.categoria_giro || null, politicaTroca: r.politica_troca || null,
@@ -58,7 +58,7 @@ function produtoToRow(item) {
 function historicoFromRow(r) {
   return {
     id: r.id, barcode: r.barcode, nome: r.nome, setor: r.setor, foto: r.foto,
-    quantidade: r.quantidade, precoUnitario: Number(r.preco_unitario) || 0, porPeso: !!r.por_peso,
+    quantidade: r.por_peso && r.quantidade_medida != null ? Number(r.quantidade_medida) : r.quantidade, precoUnitario: Number(r.preco_unitario) || 0, porPeso: !!r.por_peso,
     validade: r.validade, motivo: r.motivo, dataBaixa: r.data_baixa, registradoPor: r.registrado_por || null,
     vencidoAntes: !!r.vencido_antes, lote: r.lote || null, semLote: !!r.sem_lote
   };

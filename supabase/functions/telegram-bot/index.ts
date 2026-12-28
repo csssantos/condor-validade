@@ -25,7 +25,7 @@ const num = (n: number) => String(n).replace(".", ",");
 // subcategoria) e produto novo só vai para setor perecível. Tem que ficar IGUAL ao MODO_SIMPLES de src/lib/constantes.js (npm test confere).
 const MODO_SIMPLES = true;
 const SETORES_PERECIVEIS = ["Hortifruti", "Açougue", "Padaria", "Frios e Laticínios", "Congelados"];
-const DIAS_MAX_SIMPLES = 10; // só lança o que vence em até 10 dias (ou já venceu)
+const DIAS_MAX_SIMPLES = 15; // só lança o que vence em até 15 dias (ou já venceu)
 const setorSugerido = (nome: string): string | null => { const s = adivinharSetor(nome); return MODO_SIMPLES && (!s || !SETORES_PERECIVEIS.includes(s)) ? "Frios e Laticínios" : s; }; // modo simples não pergunta setor
 const SETORES = ["Hortifruti", "Açougue", "Padaria", "Frios e Laticínios", "Mercearia", "Bebidas", "Congelados", "Limpeza", "Higiene e Perfumaria", "Bazar"];
 
@@ -107,7 +107,7 @@ async function buscarNaInternet(bc: string) {
 
 // ---------- Catálogo e sessão ----------
 type Novo = { barcode: string; nome: string; foto: string | null; urlImg?: string; fotoUsuario?: boolean; setor: string | null; etapa: "imagem" | "nome" | "foto" | "setor" | null };
-type Dados = { pilha?: string[]; cancelando?: boolean; avisou?: boolean; fotoStash?: { barcode: string; foto: string }; barcode?: string; nome?: string; porPeso?: boolean; validade?: string; quantidade?: number; lote?: string; semLote?: boolean; opcoes?: { barcode: string; nome: string }[]; dupAsk?: boolean; novo?: Novo; criouProduto?: boolean;
+type Dados = { pilha?: string[]; cancelando?: boolean; avisou?: boolean; fotoStash?: { barcode: string; foto: string }; barcode?: string; nome?: string; porPeso?: boolean; emKg?: boolean; validade?: string; quantidade?: number; lote?: string; semLote?: boolean; opcoes?: { barcode: string; nome: string }[]; dupAsk?: boolean; novo?: Novo; criouProduto?: boolean;
   // dados extras do lançamento de produto já cadastrado (gramagem, preço, troca, subcategoria)
   cad?: Cad; cadLote?: string; semExtras?: boolean; pergunta?: "gram" | "preco" | "troca" | "sub"; subOps?: string[]; tamPulado?: boolean; tam?: string; uni?: string; preco?: number | null; precoOk?: boolean; troca?: "com_troca" | "sem_troca" | "nao_sei"; trocaOk?: boolean; sub?: string; subOk?: boolean };
 type Cad = { barcode: string; setor: string; sub: string | null; tam: string | null; uni: string | null; preco: number; troca: string | null };
@@ -316,8 +316,8 @@ async function extrasPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados, 
   delete d.pergunta;
   return false;
 }
-// modo simples: sem lote (gravado como "sem lote") e sempre em unidades, mesmo o produto que no cadastro é por peso
-function simplificar(d: Dados) { if (!MODO_SIMPLES) return; delete d.lote; if (d.barcode) d.semLote = true; d.porPeso = false; }
+// modo simples: sem lote (gravado como "sem lote"); quilo só quando a pessoa escreve kg na quantidade (o "por peso" do cadastro não manda)
+function simplificar(d: Dados) { if (!MODO_SIMPLES) return; delete d.lote; if (d.barcode) d.semLote = true; d.porPeso = !!d.emKg && !d.novo; }
 async function proximoPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados, aviso = "") {
   simplificar(d);
   // travas (mesmas da voz): data passada, quantidade absurda...
@@ -326,6 +326,7 @@ async function proximoPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados,
     const n = diasAte(d.validade);
     if (n > DIAS_MAX_SIMPLES || n < -365) probs.push(`A validade ${fmtData(d.validade)} está fora do prazo: só lanço o que vence em até ${DIAS_MAX_SIMPLES} dias ou o que venceu há menos de 1 ano. Se já venceu, mande a data com o ano (ex.: 20/12/2026).`);
   }
+  if (MODO_SIMPLES && d.novo && d.emKg && d.quantidade != null) { probs.push("Produto novo pelo Telegram só em unidades. Mande a quantidade em unidades, ou lance pelo app se for por quilo."); delete d.emKg; }
   if (probs.length) {
     if (probs.some((p: string) => /validade/i.test(p))) delete d.validade;
     if (probs.some((p: string) => /quantidade/i.test(p))) delete d.quantidade;
@@ -352,7 +353,7 @@ async function proximoPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados,
     const ex = d.novo ? "" : await lotesDoProduto(ctx, d.barcode);
     return falar(chat, pre + `Produto: ${d.nome}\nValidade: ${fmtData(d.validade)}\n\nQual o lote? Está impresso na embalagem, perto da validade (ex.: L2410A).\nSem lote não dá para lançar pelo Telegram.${ex}`, undefined, "lote");
   }
-  if (d.quantidade == null) { await salvar(s.id, "aguardando_info", d); return falar(chat, pre + `Produto: ${d.nome}\nValidade: ${fmtData(d.validade)}\n${d.porPeso ? "Quantos kg? (ex.: 2,5)" : "Quantas unidades?"}`, undefined, "quantidade"); }
+  if (d.quantidade == null) { await salvar(s.id, "aguardando_info", d); return falar(chat, pre + `Produto: ${d.nome}\nValidade: ${fmtData(d.validade)}\n${d.porPeso ? "Quantos kg? (ex.: 2,5)" : MODO_SIMPLES && !d.novo ? "Quantas unidades? Se for por quilo, escreva com kg (ex.: 1,5 kg)." : "Quantas unidades?"}`, undefined, "quantidade"); }
   if (await extrasPasso(ctx, chat, s, d, pre)) return;
   await salvar(s.id, "aguardando_confirmacao", d);
   const { data: loja } = await sb.from("lojas").select("numero_loja").eq("id", ctx.loja_id).maybeSingle();
@@ -555,8 +556,8 @@ async function tratarTexto(ctx: Ctx, chat: number, texto: string) {
   const soNumero = /^\s*\d+(?:[.,]\d+)?\s*(?:kg|un|unidades?)?\s*$/i.test(resto) && !mb;
   let mudou = false;
   if (p.validade) { d.validade = p.validade; mudou = true; }
-  if (p.quantidade != null) { d.quantidade = p.quantidade; if (p.porPeso && !d.barcode) d.porPeso = true; mudou = true; }
-  else if (soNumero && d.barcode && d.quantidade == null) { d.quantidade = Number(resto.replace(/[^\d.,]/g, "").replace(",", ".")); mudou = true; }
+  if (p.quantidade != null) { d.quantidade = p.quantidade; d.emKg = !!p.porPeso; if (p.porPeso && !d.barcode) d.porPeso = true; mudou = true; }
+  else if (soNumero && d.barcode && d.quantidade == null) { d.quantidade = Number(resto.replace(/[^\d.,]/g, "").replace(",", ".")); d.emKg = /kg/i.test(resto); mudou = true; }
 
   // falou de data mas não deu para entender: avisa (antes ignorava em silêncio e seguia sem a data)
   const falouData = /\b(vence|vencimento|vencer)\b|\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(?:de\s+)?20\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(semAcento(resto).toLowerCase());
@@ -646,7 +647,7 @@ const ERROS: Record<string, string> = {
   produto_travado_pedido: "Esse lote já tem pedido de promoção ou preço direto e está travado: não dá para somar nem alterar. Fale com o encarregado do setor.",
   produto_nao_encontrado: "Esse produto não está no cadastro desta loja.",
   produto_fora_da_marca: "Esse produto não é de uma das suas marcas.",
-  validade_longe: "Só lanço o que vence em até 10 dias ou o que já venceu.",
+  validade_longe: `Só lanço o que vence em até ${DIAS_MAX_SIMPLES} dias ou o que já venceu.`,
   validade_vencida: "A validade informada já passou. Só lanço de hoje em diante.",
   validade_invalida: "A validade está longe demais. Confira a data.",
   validade_obrigatoria: "Falta a validade.",
@@ -671,7 +672,7 @@ const ERROS_NOVO: Record<string, string> = {
   pendente_ja_existe: "Esse produto novo já está aguardando aprovação de um encarregado.",
   muitas_pendencias: "Você já tem 10 produtos novos aguardando aprovação. Espere a resposta do encarregado.",
   fila_cheia: "A fila de aprovação da loja está cheia. Avise o encarregado.",
-  validade_longe: "Só lanço o que vence em até 10 dias ou o que já venceu.",
+  validade_longe: `Só lanço o que vence em até ${DIAS_MAX_SIMPLES} dias ou o que já venceu.`,
   validade_vencida: "A validade informada já passou.",
   validade_muito_proxima: "O produto vence em até 2 dias. Leve ao gerente o mais rápido possível, para pedir o preço direto.",
   validade_invalida: "A validade está longe demais. Confira a data.",
@@ -723,7 +724,7 @@ async function confirmar(ctx: Ctx, chat: number, sid: string, forcarDup: boolean
 
   const { data: idLancado, error } = await rpcLote("lancar_validade", {
     p_loja: ctx.loja_id, p_usuario: ctx.usuario_id ?? null, p_barcode: d.barcode, p_validade: d.validade, p_quantidade: d.quantidade,
-    p_origem: "telegram", ...(MODO_SIMPLES ? { p_dias_alerta: Math.min(5, Math.max(1, diasAte(d.validade) - 1)) } : {}), p_foto: null, p_obs: "Via Telegram", p_tamanho: extrasValidos(d) ? (d.tam ?? null) : null, p_unidade: extrasValidos(d) ? (d.uni ?? null) : null,
+    p_origem: "telegram", ...(MODO_SIMPLES ? { p_dias_alerta: Math.min(5, Math.max(1, diasAte(d.validade) - 1)) } : {}), p_foto: null, p_obs: "Via Telegram", p_tamanho: extrasValidos(d) ? (d.tam ?? null) : null, p_unidade: MODO_SIMPLES ? (d.porPeso ? "KG" : null) : extrasValidos(d) ? (d.uni ?? null) : null,
     p_op: s.id, p_confirmar_duplicado: forcarDup, p_convite: ctx.convite_id ?? null, p_lote: MODO_SIMPLES ? null : d.lote ?? null, p_sem_lote: MODO_SIMPLES,
   });
   if (error) {
@@ -807,7 +808,7 @@ async function vincular(chat: number, texto: string) {
   return falar(chat, `✅ Pronto, ${String(data?.nome || "").split(" ")[0]}! Seu Telegram está vinculado.\n\nAgora é só me mandar o código de barras ou o nome do produto.`, undefined, "vinculado");
 }
 
-const AJUDA = "Como usar:\n\n🔢 Mande o código de barras ou o nome do produto\n" + (MODO_SIMPLES ? "" : "🏷️ Eu pergunto o lote (impresso na embalagem, perto da validade). Sem lote não lanço\n") + (MODO_SIMPLES ? "📅 Só lanço o que vence em até 10 dias ou o que já venceu\n" : "⚠️ Produto que vence em até 2 dias não é lançado: leve ao gerente para pedir preço direto\n") + "🔢 O código de barras precisa ser válido (EAN-8, UPC-A ou EAN-13)\n💬 Ou escreva tudo de uma vez: “7891234567890 validade 20/11/2026 quantidade 8”\n🆕 Produto que não está no app? Mande o código de barras: eu busco a imagem na internet (se não achar, peço uma foto legível sua), você confirma e o produto vai para aprovação de um encarregado\n✅ Só lanço depois do seu “sim”\n\n/voltar – desfaz a última resposta para corrigir\n/cancelar – cancela o lançamento atual (peço confirmação)\n⏱️ Cada resposta tem 5 minutos; passou disso, cancelo o lançamento\n/sair – desvincula este Telegram";
+const AJUDA = "Como usar:\n\n🔢 Mande o código de barras ou o nome do produto\n" + (MODO_SIMPLES ? "" : "🏷️ Eu pergunto o lote (impresso na embalagem, perto da validade). Sem lote não lanço\n") + (MODO_SIMPLES ? "📅 Só lanço o que vence em até 15 dias ou o que já venceu\n" : "⚠️ Produto que vence em até 2 dias não é lançado: leve ao gerente para pedir preço direto\n") + "🔢 O código de barras precisa ser válido (EAN-8, UPC-A ou EAN-13)\n💬 Ou escreva tudo de uma vez: “7891234567890 validade 20/11/2026 quantidade 8”\n🆕 Produto que não está no app? Mande o código de barras: eu busco a imagem na internet (se não achar, peço uma foto legível sua), você confirma e o produto vai para aprovação de um encarregado\n✅ Só lanço depois do seu “sim”\n\n/voltar – desfaz a última resposta para corrigir\n/cancelar – cancela o lançamento atual (peço confirmação)\n⏱️ Cada resposta tem 5 minutos; passou disso, cancelo o lançamento\n/sair – desvincula este Telegram";
 
 // ---------- Entrada ----------
 async function processar(up: Record<string, any>) {
@@ -860,7 +861,7 @@ async function processar(up: Record<string, any>) {
       if (extra === "p") { delete d.barcode; delete d.nome; delete d.porPeso; limparExtras(d); descartarNovo(d); delete d.criouProduto; delete d.lote; delete d.semLote; await salvar(s.id, "aguardando_info", d); await falar(chat, "Certo. Qual é o produto? Código de barras ou nome.", undefined, "produto"); }
       else if (extra === "v") { delete d.validade; await salvar(s.id, "aguardando_info", d); await falar(chat, "Certo. Qual a data de validade? (ex.: 15/12/2026)", undefined, "validade"); }
       else if (extra === "l") { delete d.lote; delete d.semLote; await salvar(s.id, "aguardando_info", d); await falar(chat, "Certo. Qual o lote? (impresso na embalagem, perto da validade)", undefined, "lote"); }
-      else if (extra === "q") { delete d.quantidade; await salvar(s.id, "aguardando_info", d); await falar(chat, d.porPeso ? "Certo. Quantos kg?" : "Certo. Quantas unidades?", undefined, "quantidade"); }
+      else if (extra === "q") { delete d.quantidade; await salvar(s.id, "aguardando_info", d); await falar(chat, MODO_SIMPLES && !d.novo ? "Certo. Qual a quantidade? Ex.: 12 (unidades) ou 1,5 kg." : d.porPeso ? "Certo. Quantos kg?" : "Certo. Quantas unidades?", undefined, "quantidade"); }
       else if (extra === "g" && !d.novo) { delete d.tam; delete d.uni; delete d.tamPulado; await proximoPasso(ctx, chat, s, d); }
       else if (extra === "r" && !d.novo) { delete d.preco; delete d.precoOk; await proximoPasso(ctx, chat, s, d); }
       else if (extra === "t" && !d.novo) { delete d.troca; delete d.trocaOk; await proximoPasso(ctx, chat, s, d); }

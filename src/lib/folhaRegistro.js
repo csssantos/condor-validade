@@ -1,7 +1,7 @@
 // Folha "Registro de Validade de Produtos" (FOR.GDR.PRV.001), A4, 30 itens por folha. Pedido do dono (2026-12-28): igual ao papel,
 // sem corredor, EAN e valor. A folha é descrita UMA vez em formas simples (mm); a prévia (SVG) e o PDF desenham as mesmas formas.
 import { SETOR_FOLHA } from "./constantes";
-import { formatarData } from "./formatos";
+import { formatarData, textoQuantidade } from "./formatos";
 
 const FOLHA = { largura: 210, altura: 297, linhas: 30 };
 const EMPRESA = "GRUPO ZONTA", CODIGO = "Código: FOR.GDR.PRV.001", VERSAO = "Versão nº 01 | 12/03/2024";
@@ -63,7 +63,7 @@ function montarFolhas({ itens, vencido, auditor, data, logo }) {
       const d = linhasDescricao(it.nome);
       d.linhas.forEach((l, k) => txt(l, xs[2].x + 1.5, d.linhas.length === 1 ? y + 4.7 : y + 3 + k * 2.9, d.tam));
       txt(formatarData(it.validade), m(3), y + 4.7, 9, { al: "middle" });
-      txt(it.quantidade || 1, m(4), y + 4.7, 9, { al: "middle" });
+      txt(it.porPeso ? textoQuantidade(it) : it.quantidade || 1, m(4), y + 4.7, 9, { al: "middle" });
     }
     // assinaturas
     lin(X, 281, X + 58, 281, 0.5); txt("Encarregado Setor/ Gerência", X + 29, 285, 9.5, { neg: true, al: "middle" });

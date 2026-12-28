@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { X as CloseIcon, Package, MapPin, Barcode, Percent, ShieldAlert, ChevronRight, Calendar } from "lucide-react";
 import { EstadoVazioNovo } from "./ui";
 import { BIPI_SEM_FOTO, BLUE, BLUE_DARK, BLUE_SOFT, RED_DARK, RED_SOFT, gerarCodigoLocalizacao, semFotoUtil } from "../lib/constantes";
-import { formatarData, formatarMoeda, statusStyles, sugestaoDesconto, useValoresVisiveis } from "../lib/formatos";
+import { formatarData, textoQuantidade, formatarMoeda, statusStyles, sugestaoDesconto, useValoresVisiveis } from "../lib/formatos";
 import { useDesktop } from "../lib/tela";
 import { codigoVisivel } from "../lib/utilidades";
 
@@ -97,7 +97,7 @@ function ItemCard({ T, item, onOpenDetail }) {
           </div>
           <p style={{ color: T.subtext }} className="text-[0.6875rem] mt-1.5">
             Validade {formatarData(item.validade)} · alerta {[item.diasAlerta, ...(item.diasAlertaExtras || [])].sort((a, b) => b - a).join("/")}d
-            {item.quantidade ? ` · qtd ${item.quantidade}${item.porPeso ? "kg" : ""}` : ""}
+            {item.quantidade ? ` · ${textoQuantidade(item)}` : ""}
             {item.precoUnitario && podeVerValores ? ` · ${formatarMoeda(item.precoUnitario)}${item.porPeso ? "/kg" : "/un"}` : ""}
           </p>
           {gerarCodigoLocalizacao(item) && <p style={{ color: T.subtext }} className="text-[0.6875rem] mt-0.5 font-mono flex items-center gap-1"><MapPin size={9} /> {gerarCodigoLocalizacao(item)}</p>}

@@ -10,6 +10,11 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED_DARK, RED_SOFT } from "../lib/constante
 //  - ate: nível máximo do cargo que vê o item (7 = todos, 5 = encarregado e acima, 4 = gerência e acima, 2 = regional e dev, 1 = só dev)
 // Quem tem cargo abaixo do exigido não vê o item; quem tem cargo igual ou acima vê, com a etiqueta do público.
 const NOVIDADES = [
+  { id: "2026-12-28-quilo", data: "28/12/2026", itens: [
+    { tipo: "adicionado", ate: 7, texto: "Ao lançar, escolha se a quantidade é em Unidade ou em Quilo (ex.: 1,250 kg). Na folha de registro o peso sai com kg." },
+    { tipo: "melhorado", ate: 7, texto: "Agora dá para lançar o que vence em até 15 dias." },
+    { tipo: "melhorado", ate: 7, texto: "No Telegram, escreva kg depois do número (ex.: 1,5 kg) para lançar por quilo." },
+  ] },
   { id: "2026-12-28-coletor", data: "28/12/2026", itens: [
     { tipo: "corrigido", ate: 7, texto: "Coletor: o app cortava o código no meio da leitura e dizia que era inválido. Agora ele espera o código inteiro." },
     { tipo: "adicionado", ate: 7, texto: "Etiqueta de balança: o app pega só o código do produto (ex.: 57226), então o mesmo item é reconhecido em qualquer pesagem." },

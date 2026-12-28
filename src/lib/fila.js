@@ -1,4 +1,5 @@
 // Parte do App (separado de App.jsx em 2026-11-05). Mudanças de comportamento: ver CLAUDE.md.
+import { DIAS_MAX_SIMPLES } from "./constantes";
 import { loadLocal, saveLocal, supaBaixarProduto, supaDeleteProduto, supaInserirHistorico, supaUpsertCatalogo, supaUpsertProduto } from "./dados";
 
 // ---------- Fila offline: se a internet cair, guarda as operações e reenvia quando voltar ----------
@@ -84,7 +85,7 @@ function mensagemErroGravacao(e) {
   if (/pedido_so_pela_funcao/.test(m)) return "esse campo só muda pelo botão de pedido";
   if (/sem_permissao/.test(m)) return "você não tem permissão para isso";
   if (/sem_sessao/.test(m)) return "sua sessão terminou; entre de novo e refaça";
-  if (/validade_longe/.test(m)) return "só dá para lançar o que vence em até 10 dias";
+  if (/validade_longe/.test(m)) return `só dá para lançar o que vence em até ${DIAS_MAX_SIMPLES} dias`;
   if (/validade_vencida/.test(m)) return "a validade já passou";
   if (/produto_fora_da_marca/.test(m)) return "esse produto não é de uma das marcas do seu acesso de promotor";
   if (/validade_muito_proxima/.test(m)) return "o produto vence em até 2 dias: leve ao gerente ou encarregado para pedir o preço direto";

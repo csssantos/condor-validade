@@ -7,7 +7,7 @@ import { FUNDO_MARCA } from "../TelasEntrada";
 import { BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, MOTIVOS_BAIXA, MOTIVOS_EXCLUSAO, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao, semFotoUtil } from "../lib/constantes";
 import { trocarPorBipi } from "../componentes/ItemCards";
 import { supaFetchAlteracoesValidade } from "../lib/dados";
-import { descontoSugerido, formatarData, formatarDataHoraExtenso, formatarMoeda, getStatus, statusStyles, useValoresVisiveis } from "../lib/formatos";
+import { descontoSugerido, formatarData, textoQuantidade, formatarDataHoraExtenso, formatarMoeda, getStatus, statusStyles, useValoresVisiveis } from "../lib/formatos";
 import { clampNumero, codigoVisivel } from "../lib/utilidades";
 import { campanhaValida, normalizarCampanha } from "../lib/produto";
 import { useTelaLarga } from "../lib/tela";
@@ -148,7 +148,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
                 {lotesParaPedido.map((l) => (
                   <label key={l.id} className="flex items-center gap-2 py-1 text-[0.7188rem]">
                     <input type="checkbox" disabled={salvandoPedido} checked={!desmarcados.includes(l.id)} onChange={(e) => setDesmarcados((d) => e.target.checked ? d.filter((x) => x !== l.id) : [...d, l.id])} className="h-4 w-4 shrink-0" />
-                    <span className="min-w-0">Validade {formatarData(l.validade)}{l.lote ? ` · Lote ${l.lote}` : ""} · {l.quantidade || 1}{l.porPeso ? "kg" : "un"}</span>
+                    <span className="min-w-0">Validade {formatarData(l.validade)}{l.lote ? ` · Lote ${l.lote}` : ""} · {textoQuantidade(l)}</span>
                   </label>
                 ))}
                 <p style={{ color: T.subtext }} className="text-[0.6875rem] mt-0.5">Marcados ficam travados como este. Lotes que vencem em mais de 30 dias vêm desmarcados; vencidos ou com pedido não aparecem (até 10 lotes).</p>
@@ -193,7 +193,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
                   <div className="flex items-center gap-1.5">
                     <span style={{ background: sl.bg, color: sl.fg }} className="text-[0.6875rem] font-bold px-1.5 py-0.5 rounded">{sl.label}</span>
                     <span className="text-xs font-semibold">{formatarData(l.validade)}</span>
-                    <span style={{ color: T.subtext }} className="text-[0.6875rem]">· {l.lote ? `Lote ${l.lote} · ` : ""}{l.quantidade || 1}{l.porPeso ? "kg" : "un"}{MODO_SIMPLES ? "" : l.pedidoTipo ? " · pedido ✓" : " · sem pedido"}</span>
+                    <span style={{ color: T.subtext }} className="text-[0.6875rem]">· {l.lote ? `Lote ${l.lote} · ` : ""}{textoQuantidade(l)}{MODO_SIMPLES ? "" : l.pedidoTipo ? " · pedido ✓" : " · sem pedido"}</span>
                   </div>
                   {gerarCodigoLocalizacao(l) && <p style={{ color: T.subtext }} className="text-[0.6875rem] mt-0.5 font-mono">{gerarCodigoLocalizacao(l)}</p>}
                 </div>
@@ -321,7 +321,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
 
           <div className="grid grid-cols-2 gap-2.5 mt-3.5">
             <InfoTile T={T} icon={Clock} label="Alerta" value={[item.diasAlerta, ...(item.diasAlertaExtras || [])].sort((a, b) => b - a).join(", ") + " dias antes"} />
-            {!!item.quantidade && <InfoTile T={T} icon={Layers} label="Quantidade" value={item.porPeso ? `${item.quantidade} kg` : item.quantidade} />}
+            {!!item.quantidade && <InfoTile T={T} icon={Layers} label="Quantidade" value={item.porPeso ? textoQuantidade(item) : item.quantidade} />}
             {!!item.precoUnitario && podeVerValores && <InfoTile T={T} icon={DollarSign} label={item.porPeso ? "Valor total (kg)" : "Valor total"} value={formatarMoeda((item.quantidade || 1) * item.precoUnitario)} />}
             {item.familia && <InfoTile T={T} icon={Boxes} label="Família" value={item.familia} />}
             {gerarCodigoLocalizacao(item) && <InfoTile T={T} icon={Target} label="Localização" value={gerarCodigoLocalizacao(item)} mono />}
@@ -445,7 +445,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
               {[
                 [CalendarDays, "Validade", formatarData(item.validade), corKpi],
                 [Clock, "Situação", status.label, corKpi],
-                [Layers, "Quantidade", item.porPeso ? `${item.quantidade || 0} kg` : `${item.quantidade || 1} un`, null],
+                [Layers, "Quantidade", textoQuantidade(item), null],
                 ...(!!item.precoUnitario && podeVerValores ? [[DollarSign, item.porPeso ? "Valor total (kg)" : "Valor total", formatarMoeda((item.quantidade || 1) * item.precoUnitario), null]] : []),
               ].map(([Ico, rot, val, cor]) => (
                 <div key={rot} style={{ background: T.chipBg }} className="rounded-2xl px-5 py-4 min-w-0">
@@ -545,7 +545,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
             <>
               <p className="text-[0.75rem] font-semibold mb-1.5">{MODO_SIMPLES ? "Confirme a baixa" : "Baixa total do lote"}</p>
               <div style={{ background: T.chipBg }} className="rounded-xl px-3 py-2.5">
-                <p className="text-sm font-bold">{item.quantidade ? `${item.quantidade}${item.porPeso ? " kg" : " unidade(s)"}` : "Quantidade não informada"} · {motivoPendente}</p>
+                <p className="text-sm font-bold">{item.quantidade ? item.porPeso ? textoQuantidade(item) : `${item.quantidade} unidade(s)` : "Quantidade não informada"} · {motivoPendente}</p>
                 <p style={{ color: T.subtext }} className="text-[0.75rem] mt-0.5">Validade {formatarData(item.validade)}{item.lote ? ` · lote ${item.lote}` : ""}</p>
               </div>
               <p style={{ color: T.subtext }} className="text-[0.6562rem] mt-1.5 leading-snug">{MODO_SIMPLES ? "A baixa é de tudo o que está lançado com esta validade: sai do controle" : "A baixa é sempre do lote inteiro: tudo o que está lançado neste lote sai do estoque"} e vai para o histórico com este motivo.{item.emPromocao ? " Este lote está em promoção: a baixa registra o lote todo, não só o que sobrou." : ""}</p>

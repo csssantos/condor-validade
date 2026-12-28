@@ -11,7 +11,7 @@ import { EmptyState, FichaFiltro, GrupoFiltro, Thumb } from "../componentes/Item
 import { DashBadge, DashCard, DashDonut, DashHBars, DashKpi, DashPageHeader, DashTable, DashTabs } from "../componentes/dash";
 import { CartaoGrade, LinhaProduto } from "../componentes/ui";
 import { BLUE, BLUE_DARK, BLUE_SOFT, LOGO_SRC, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, agruparItensPorProduto, ehPerecivel } from "../lib/constantes";
-import { formatarData, formatarMoeda, getStatus, statusStyles, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
+import { formatarData, textoQuantidade, formatarMoeda, getStatus, statusStyles, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
 import { calcularPrioridade, codigoDaEtiqueta, codigoVisivel, sanitizarTexto } from "../lib/utilidades";
 
@@ -56,7 +56,7 @@ function TabelaProdutos({ T, itens, onOpenDetail, limite = 60, mostrarSetor = tr
     { key: "validade", label: "Validade", render: (i) => <span className="tabular-nums">{formatarData(i.validade)}</span> },
     ...(MODO_SIMPLES ? [] : [{ key: "lote", label: "Lote", render: (i) => <span style={{ color: T.subtext }} className="tabular-nums">{textoLote(i) || "—"}</span> }]),
     { key: "dias", label: "Prazo", render: (i) => { const b = NIVEL_BADGE(i.status.level); return <DashBadge bg={b.bg} color={b.fg}>{diasTexto(i.status.d)}</DashBadge>; } },
-    { key: "quantidade", label: "Qtd", align: "right", render: (i) => <span className="tabular-nums">{i.quantidade ?? 1}</span> },
+    { key: "quantidade", label: "Qtd", align: "right", render: (i) => <span className="tabular-nums">{i.porPeso ? textoQuantidade(i) : i.quantidade ?? 1}</span> },
     ...(MODO_SIMPLES ? [] : [{ key: "valor", label: "Valor", align: "right", render: (i) => <span className="tabular-nums font-semibold">{fmt((Number(i.quantidade) || 1) * (Number(i.precoUnitario) || 0))}</span> }]),
     { key: "status", label: "Status", align: "right", render: (i) => { const b = statusStyles(i.status.level); return <span style={{ background: b.bg, color: b.fg }} className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-full">{i.status.label}</span>; } },
   ];
