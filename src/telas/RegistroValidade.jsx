@@ -72,7 +72,7 @@ function RegistroValidadeView({ T, items, nomeUsuario, showToast }) {
       <section style={{ background: T.card }} className="rounded-[24px] p-4 shadow-lg shadow-black/5 flex flex-col gap-4">
         <div>
           <h2 className="text-[1.125rem] font-extrabold leading-tight">Registro de validade</h2>
-          <p style={{ color: T.subtext }} className="text-[0.8125rem] mt-1">Os lançamentos já saem na folha, separados pela data de hoje.</p>
+          <p style={{ color: T.subtext }} className="text-[0.8125rem] mt-1">{branco ? "Folha vazia para imprimir e preencher à mão." : "Os lançamentos já saem na folha, separados pela data de hoje."}</p>
         </div>
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de folha">
           {[["a_vencer", "A vencer", aVencer.length, BLUE], ["vencido", "Vencidos", vencidos.length, RED_DARK]].map(([id, r, n, cor]) => {
@@ -81,7 +81,7 @@ function RegistroValidadeView({ T, items, nomeUsuario, showToast }) {
           })}
           <button type="button" aria-pressed={branco} onClick={() => setTipo("branco")} style={branco ? { background: BLUE_DARK, color: "#fff" } : { background: T.chipBg, color: T.text }} className="col-span-2 min-h-[3rem] rounded-2xl text-sm font-bold flex items-center justify-center gap-2 active:scale-[.98] transition-transform"><PenLine size={16} /> Em branco, para anotar</button>
         </div>
-        {branco ? <p style={{ color: T.subtext }} className="text-[0.8125rem]">Folha vazia com 30 linhas. Para mais folhas, escolha o número de cópias na impressora.</p> : <label className="block">
+        {branco ? <p style={{ color: T.subtext }} className="text-[0.8125rem]">Sai com 30 linhas. Para mais folhas, escolha o número de cópias na impressora.</p> : <label className="block">
           <span className="text-[0.8125rem] font-bold mb-2 block">Nome do auditor</span>
           <input value={auditor} maxLength={32} onChange={(e) => setAuditor(sanitizarTexto(e.target.value, 32))} style={{ background: T.inputBg, color: T.text, borderColor: T.inputBorder }} className="w-full border rounded-xl px-3.5 py-3 text-base outline-none focus:ring-2" />
         </label>}
