@@ -8,7 +8,7 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED, RED_DARK, RED_SOFT, SETOR_PADRAO_SIMPL
 import { diasRestantes, formatarData } from "../lib/formatos";
 import { guardaVoltar } from "../lib/gestos";
 import { buscarProdutoPorCodigo } from "../lib/notificacoes";
-import { alertasSimples, alternarAlerta, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, lerAlertaPreferido, lerQuantidade, trocarMedida } from "../lib/simples";
+import { alertasSimples, alternarAlerta, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, lerAlertaPreferido, lerQuantidade } from "../lib/simples";
 import { codigoVisivel, compressImage, formatarNomeProfissional, sanitizarTexto } from "../lib/utilidades";
 
 function LancamentoSimples({ T, product, barcode, conhecido, editing, items, setorDaPessoa, onBipar, onCancel, onSave }) {
@@ -72,9 +72,9 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
   }
   const passo = (n) => setQuantidade((t) => {
     const q = lerQuantidade(t, porPeso) || 0;
-    return porPeso ? String(Math.min(9999, Math.max(0.1, Math.round((q + n * 0.1) * 1000) / 1000))).replace(".", ",") : String(Math.min(99999, Math.max(1, q + n)));
+    return porPeso ? String(Math.min(500, Math.max(0.1, Math.round((q + n * 0.1) * 1000) / 1000))).replace(".", ",") : String(Math.min(99999, Math.max(1, q + n)));
   });
-  const escolherMedida = (peso) => { if (peso === porPeso) return; setQuantidade((t) => trocarMedida(t, peso)); setPorPeso(peso); };
+  const escolherMedida = (peso) => { if (peso !== porPeso) setPorPeso(peso); }; // o número digitado não muda; se não valer na outra medida, a tela avisa
 
   // coletor com o cursor num campo: o código não vira quantidade nem nome
   const campoRef = useRef({ timer: null, antes: "" });
@@ -142,7 +142,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
           </div>
           <div className="flex items-stretch gap-2">
             <button type="button" onClick={() => passo(-1)} aria-label="Diminuir" style={{ background: T.chipBg, color: T.text }} className="w-14 rounded-xl flex items-center justify-center active:scale-[.97] transition-transform"><Minus size={18} /></button>
-            <input id="qtd-simples" value={quantidade} inputMode={porPeso ? "decimal" : "numeric"} maxLength={18} onFocus={(e) => e.target.select()} onChange={(e) => aoDigitar(e.target.value.replace(porPeso ? /[^\d.,]/g : /\D/g, "").slice(0, 18), quantidade, setQuantidade)}
+            <input id="qtd-simples" value={quantidade} inputMode={porPeso ? "decimal" : "numeric"} maxLength={18} onFocus={(e) => e.target.select()} onChange={(e) => aoDigitar(e.target.value.replace(/[^\d.,]/g, "").slice(0, 18), quantidade, setQuantidade)}
               style={caixa} className="flex-1 min-w-0 border rounded-xl px-3 py-3 text-xl font-extrabold text-center tabular-nums outline-none focus:ring-2" />
             <button type="button" onClick={() => passo(1)} aria-label="Aumentar" style={{ background: T.chipBg, color: T.text }} className="w-14 rounded-xl flex items-center justify-center active:scale-[.97] transition-transform"><Plus size={18} /></button>
           </div>

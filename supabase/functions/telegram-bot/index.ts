@@ -555,9 +555,13 @@ async function tratarTexto(ctx: Ctx, chat: number, texto: string) {
   const p = interpretarVoz(resto, hoje());
   const soNumero = /^\s*\d+(?:[.,]\d+)?\s*(?:kg|un|unidades?)?\s*$/i.test(resto) && !mb;
   let mudou = false;
+  // só a quantidade, em gramas ou "meio quilo", com o produto já escolhido: vira quilo
+  const gramas = MODO_SIMPLES && d.barcode && d.quantidade == null && !mb ? semAcento(resto).toLowerCase().trim().match(/^(?:(\d{1,6}(?:[.,]\d+)?)\s*(?:g|gr|gramas?)|meio quilo|meio kg)$/) : null;
+  if (gramas) { d.quantidade = gramas[1] ? Math.round(Number(gramas[1].replace(",", "."))) / 1000 : 0.5; d.emKg = true; return proximoPasso(ctx, chat, s, d); }
+  const seguiaKg = d.quantidade == null && !!d.emKg && soNumero && !/un/i.test(resto); // peso recusado e agora veio só o número: continua em quilo
   if (p.validade) { d.validade = p.validade; mudou = true; }
-  if (p.quantidade != null) { d.quantidade = p.quantidade; d.emKg = !!p.porPeso; if (p.porPeso && !d.barcode) d.porPeso = true; mudou = true; }
-  else if (soNumero && d.barcode && d.quantidade == null) { d.quantidade = Number(resto.replace(/[^\d.,]/g, "").replace(",", ".")); d.emKg = /kg/i.test(resto); mudou = true; }
+  if (p.quantidade != null) { d.quantidade = p.quantidade; d.emKg = !!p.porPeso || seguiaKg; if (p.porPeso && !d.barcode) d.porPeso = true; mudou = true; }
+  else if (soNumero && d.barcode && d.quantidade == null) { d.quantidade = Number(resto.replace(/[^\d.,]/g, "").replace(",", ".")); d.emKg = /kg/i.test(resto) || seguiaKg; mudou = true; }
 
   // falou de data mas não deu para entender: avisa (antes ignorava em silêncio e seguia sem a data)
   const falouData = /\b(vence|vencimento|vencer)\b|\b(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(?:de\s+)?20\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(semAcento(resto).toLowerCase());
@@ -861,7 +865,7 @@ async function processar(up: Record<string, any>) {
       if (extra === "p") { delete d.barcode; delete d.nome; delete d.porPeso; limparExtras(d); descartarNovo(d); delete d.criouProduto; delete d.lote; delete d.semLote; await salvar(s.id, "aguardando_info", d); await falar(chat, "Certo. Qual é o produto? Código de barras ou nome.", undefined, "produto"); }
       else if (extra === "v") { delete d.validade; await salvar(s.id, "aguardando_info", d); await falar(chat, "Certo. Qual a data de validade? (ex.: 15/12/2026)", undefined, "validade"); }
       else if (extra === "l") { delete d.lote; delete d.semLote; await salvar(s.id, "aguardando_info", d); await falar(chat, "Certo. Qual o lote? (impresso na embalagem, perto da validade)", undefined, "lote"); }
-      else if (extra === "q") { delete d.quantidade; await salvar(s.id, "aguardando_info", d); await falar(chat, MODO_SIMPLES && !d.novo ? "Certo. Qual a quantidade? Ex.: 12 (unidades) ou 1,5 kg." : d.porPeso ? "Certo. Quantos kg?" : "Certo. Quantas unidades?", undefined, "quantidade"); }
+      else if (extra === "q") { delete d.quantidade; delete d.emKg; await salvar(s.id, "aguardando_info", d); await falar(chat, MODO_SIMPLES && !d.novo ? "Certo. Qual a quantidade? Ex.: 12 (unidades) ou 1,5 kg." : d.porPeso ? "Certo. Quantos kg?" : "Certo. Quantas unidades?", undefined, "quantidade"); }
       else if (extra === "g" && !d.novo) { delete d.tam; delete d.uni; delete d.tamPulado; await proximoPasso(ctx, chat, s, d); }
       else if (extra === "r" && !d.novo) { delete d.preco; delete d.precoOk; await proximoPasso(ctx, chat, s, d); }
       else if (extra === "t" && !d.novo) { delete d.troca; delete d.trocaOk; await proximoPasso(ctx, chat, s, d); }

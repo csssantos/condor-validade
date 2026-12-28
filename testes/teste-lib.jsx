@@ -7,7 +7,7 @@ import { textoFaixaOffline, textoFaixaPendente, contarFilaRonda, CHAVE_FILA_ROND
 import { etapasDoTutorial } from "../src/componentes/TutorialBipi";
 import { MODO_SIMPLES } from "../src/lib/constantes";
 import { textoQuantidade } from "../src/lib/formatos";
-import { lerQuantidade, trocarMedida, alertasSimples, alternarAlerta, diasQueCabem, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
+import { lerQuantidade, alertasSimples, alternarAlerta, diasQueCabem, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
 import { criarColetor } from "../src/lib/coletor";
 import { linhasDescricao, montarFolhas } from "../src/lib/folhaRegistro";
 import { isoParaBR, brParaISO, mascaraData } from "../src/componentes/CampoData";
@@ -223,7 +223,7 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   igual("simples: produto desconhecido nunca sobrescreve o servidor", catalogoSimples({ atual: undefined, antes: { nome: "" }, depois: { nome: "B", setor: "Padaria" }, chave: "2" }).soSeNovo, true);
   igual("simples: código bipado dentro do campo", [codigoNoFim("17891000315507"), codigoNoFim("IOGURTE 7891000315507"), codigoNoFim("12345"), codigoNoFim("LEITE 1L")], [{ codigo: "7891000315507", resto: "1" }, { codigo: "7891000315507", resto: "IOGURTE " }, null, null]);
   igual("quilo: aceita vírgula, ponto e até 3 casas", ["1,250", "0.5", "0,001", "0", "1,2345", "", "12345", "1,"].map((q) => lerQuantidade(q, true)), [1.25, 0.5, 0.001, null, null, null, null, null]);
-  igual("quilo: unidade só inteira; troca de medida", [lerQuantidade("1,5", false), trocarMedida("1,6", false), trocarMedida("0,2", false), trocarMedida("3", true), trocarMedida("", true)], [null, "2", "1", "3", ""]);
+  igual("quilo: unidade só inteira, avisa se tem vírgula; teto de 500 kg", [lerQuantidade("1,5", false), /quilo/i.test(av({ quantidade: "1,5" }).motivo), lerQuantidade("500", true), lerQuantidade("1250", true), lerQuantidade("501", true)], [null, true, 500, null, null]);
   igual("quilo: texto", [textoQuantidade({ quantidade: 1.25, porPeso: true }), textoQuantidade({ quantidade: 9 })], ["1,25 kg", "9 un"]);
   igual("folha: peso sai com kg", montarFolhas({ itens: [{ nome: "X", validade: "2027-01-01", quantidade: 0.326, porPeso: true }], vencido: false, data: "2026-12-28" })[0].some((o) => o.s === "0,326 kg"), true);
   igual("alerta: escolha longa não se perde num produto curto", [diasQueCabem([8, 5, 2], isoDaqui(3)), alternarAlerta([8, 5, 2], 1, isoDaqui(3)), diasQueCabem([8, 7], isoDaqui(4)), diasQueCabem([8, 7, 6, 5], isoDaqui(10))], [[2], [8, 5, 2, 1], [2, 1], [8, 7, 6, 5]]);

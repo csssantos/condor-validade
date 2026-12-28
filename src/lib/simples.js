@@ -38,15 +38,13 @@ const limparDias = (v) => (Array.isArray(v) ? DIAS_ALERTA.filter((n) => v.includ
 function lerAlertaPreferido() { try { const v = limparDias(JSON.parse(localStorage.getItem(CHAVE_ALERTA))); return v.length ? v : null; } catch { return null; } }
 function gravarAlertaPreferido(dias) { try { const v = limparDias(dias); if (v.length) localStorage.setItem(CHAVE_ALERTA, JSON.stringify(v)); } catch { /* sem espaço: usa o padrão */ } }
 
-/** Texto do campo → número. Unidade: inteiro de 1 a 99999. Quilo: 0,001 a 9999, vírgula ou ponto, até 3 casas. Inválido = null. */
+/** Texto do campo → número. Unidade: inteiro de 1 a 99999. Quilo: 0,001 a 500, vírgula ou ponto, até 3 casas. Inválido = null. */
 function lerQuantidade(texto, porPeso) {
   const t = String(texto ?? "").trim().replace(",", ".");
-  if (!(porPeso ? /^\d{1,4}(\.\d{1,3})?$/ : /^\d{1,5}$/).test(t)) return null;
+  if (!(porPeso ? /^\d{1,3}(\.\d{1,3})?$/ : /^\d{1,5}$/).test(t)) return null;
   const q = Number(t);
-  return q >= (porPeso ? 0.001 : 1) ? q : null;
+  return q >= (porPeso ? 0.001 : 1) && (!porPeso || q <= 500) ? q : null;
 }
-/** Troca unidade ↔ quilo sem deixar um valor que não vale na outra medida. */
-const trocarMedida = (texto, paraPeso) => { const q = lerQuantidade(texto, !paraPeso); return q == null ? texto : String(paraPeso ? q : Math.max(1, Math.round(q))).replace(".", ","); };
 
 /** Diz se dá para salvar e, se não der, por quê (o banco repete as mesmas regras). `aviso` não impede de lançar. */
 function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior, porPeso }) {
@@ -59,7 +57,7 @@ function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior
     if (d > DIAS_MAX_SIMPLES) return nao(`Só dá para lançar o que vence em até ${DIAS_MAX_SIMPLES} dias (até ${formatarData(ultimaDataSimples())}).`);
   }
   const q = lerQuantidade(quantidade, porPeso);
-  if (q == null) return nao(porPeso ? "Informe o peso em quilos, com até 3 casas (ex.: 1,250)." : "Informe a quantidade (de 1 a 99999).");
+  if (q == null) return nao(porPeso ? "Informe o peso em quilos, até 500 (ex.: 1,250). Em gramas, 250 g = 0,250." : /[.,]/.test(String(quantidade)) ? "Com vírgula é em quilo? Toque em Quilo (kg)." : "Informe a quantidade (de 1 a 99999).");
   return { ok: true, motivo: "", aviso: d < 0 ? "Produto vencido: retire da área de venda agora. Ele entra na folha de vencidos." : d <= 2 ? "Vence em até 2 dias: leve ao gerente ou encarregado para pedir o preço direto." : "" };
 }
 
@@ -99,4 +97,4 @@ function historicoVisivel(lista) {
   return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false }));
 }
 
-export { alertasSimples, alternarAlerta, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, lerQuantidade, trocarMedida, ultimaDataSimples, verSimples };
+export { alertasSimples, alternarAlerta, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, lerQuantidade, ultimaDataSimples, verSimples };

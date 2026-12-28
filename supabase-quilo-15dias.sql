@@ -23,7 +23,7 @@ declare d text; d2 text;
 begin
   d := pg_get_functiondef('public._produtos_regras()'::regprocedure);
   if strpos(d, 'unidade só inteira') = 0 then
-    d2 := replace(d, 'if not ex or new.validade is distinct from v_ant then', E'-- unidade só inteira; quilo com até 3 casas\n  if new.quantidade <> (case when coalesce(new.por_peso, false) then round(new.quantidade, 3) else trunc(new.quantidade) end) then raise exception ''quantidade_invalida''; end if;\n  if not ex or new.validade is distinct from v_ant then');
+    d2 := replace(d, 'if not ex or new.validade is distinct from v_ant then', E'-- unidade só inteira; quilo com até 3 casas (e até 500 kg no modo simples)\n  if new.quantidade <> (case when coalesce(new.por_peso, false) then round(new.quantidade, 3) else trunc(new.quantidade) end) or (public.modo_simples() and coalesce(new.por_peso, false) and new.quantidade > 500 and new.quantidade is distinct from q_ant) then raise exception ''quantidade_invalida''; end if;\n  if not ex or new.validade is distinct from v_ant then');
     if d2 = d then raise exception 'quilo: _produtos_regras não casou'; end if;
     execute d2;
   end if;
@@ -31,6 +31,8 @@ begin
   if strpos(d, 'p_tamanho is null and upper') = 0 then
     d2 := replace(d, 'if found and public.modo_simples() then c.por_peso := false; end if;', $q$if found and public.modo_simples() then c.por_peso := (p_tamanho is null and upper(coalesce(p_unidade, '')) = 'KG'); end if;$q$);
     if d2 = d then raise exception 'quilo: lancar_validade (peso) não casou'; end if; d := d2;
+    d2 := replace(d, 'if lt is null and not coalesce(c.por_peso, false)', 'if lt is null and (public.modo_simples() or not coalesce(c.por_peso, false))');
+    if d2 = d then raise exception 'quilo: lancar_validade (repetido) não casou'; end if; d := d2;
     d2 := replace(d, 'v_qtd := p_quantidade;', 'v_qtd := trim_scale(round(p_quantidade, 3));');
     if d2 = d then raise exception 'quilo: lancar_validade (casas) não casou'; end if; d := d2;
     d2 := replace(d, 'v_qtd::int, coalesce(c.preco_unitario, 0)', 'v_qtd, coalesce(c.preco_unitario, 0)');
