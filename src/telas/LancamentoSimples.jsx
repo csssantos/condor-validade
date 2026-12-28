@@ -79,11 +79,12 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
     gravar(texto);
     clearTimeout(c.timer);
     const inteiro = (codigoNoFim(texto)?.codigo.length || 0) === 13; // código menor pode ser só o começo de um EAN-13 que ainda está chegando
-    c.timer = setTimeout(() => { c.timer = null; const lido = codigoNoFim(texto); if (lido && texto.length - c.antes.length >= 7) { gravar(c.antes); onBipar(lido.codigo); } }, inteiro ? 160 : 700);
+    c.timer = setTimeout(() => { c.timer = null; const lido = codigoNoFim(texto); if (lido && texto.length - c.antes.length >= 7) { gravar(lido.resto || c.antes); onBipar(lido.codigo); } }, inteiro ? 160 : 700);
   }
 
   function salvar() {
     if (!av.ok || carregandoFoto || salvandoRef.current) return;
+    if (campoRef.current.timer && codigoNoFim(nome)) return; // acabou de bipar com o cursor no nome: o código ainda vai sair do campo
     if ((repetido || suspeita) && !confirmarDup) { setConfirmarDup(true); return; }
     salvandoRef.current = true;
     if (mexeuAlerta && !editing && !semAlerta) gravarAlertaPreferido(dias);

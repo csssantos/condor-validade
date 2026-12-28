@@ -195,6 +195,9 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   k = novo(); k.teclas(E); k.c.enter(); k.passar(100); k.teclas("7891000315507"); k.c.enter(); k.passar(100); igual("coletor: dois seguidos", k.lidos, [E, "7891000315507"]);
   k = novo(); k.teclas("40084107"); k.c.enter(); k.passar(300); igual("coletor: EAN-8 com Enter", k.lidos, ["40084107"]);
   k = novo(); k.teclas("40084107"); k.passar(300); const cedo = k.lidos.length; k.passar(300); igual("coletor: EAN-8 sem Enter espera o resto", [cedo, k.lidos], [0, ["40084107"]]);
+  k = novo(); k.teclas("40084107"); k.c.enter(); k.passar(120); k.teclas(E); k.c.enter(); k.passar(100); igual("coletor: EAN-8 e outro logo depois", k.lidos, ["40084107", E]);
+  k = novo(); k.c.texto("4008"); k.passar(5); k.c.texto(""); k.passar(5); k.c.texto("40084107"); k.passar(600); igual("coletor: campo reescrito não soma", k.lidos, ["40084107"]);
+  k = novo(); k.c.texto("123"); k.c.texto(""); k.passar(2000); igual("coletor: campo apagado não lê nada", k.lidos, []);
   k = novo(); k.teclas("9" + E); k.passar(100); igual("coletor: dígito sobrando antes", k.lidos, [E]);
   k = novo(); k.teclas("123"); k.passar(2000); k.teclas(E); k.passar(100); igual("coletor: resto solto é descartado", k.lidos, [E]);
 }

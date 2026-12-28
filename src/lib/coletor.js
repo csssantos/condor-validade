@@ -14,7 +14,7 @@ function criarColetor({ aoLer, valido, aoLimpar = () => {}, depois = (f, ms) => 
   }
   function agendar() {
     cancelar(timer);
-    const ms = buf.length >= 13 && valido(buf.slice(-13)) ? ESPERA.completo : comEnter ? ESPERA.enter : valido(buf) ? ESPERA.talvez : ESPERA.incompleto;
+    const ms = buf.length >= 13 && valido(buf.slice(-13)) ? ESPERA.completo : comEnter ? (valido(buf) ? ESPERA.completo : ESPERA.enter) : valido(buf) ? ESPERA.talvez : ESPERA.incompleto;
     timer = depois(encerrar, ms);
   }
   const juntar = (d) => { if (!d) return; buf = (buf + d).slice(-28); agendar(); };
@@ -22,9 +22,13 @@ function criarColetor({ aoLer, valido, aoLimpar = () => {}, depois = (f, ms) => 
     limpar,
     tecla: juntar, // um dígito vindo do teclado
     // texto do campo-armadilha (aparelho que escreve direto no campo, sem tecla): entra só o que é novo
+    // (se o aparelho reescrever ou apagar o campo, a parte que veio dele é trocada, não somada)
     texto(valor) {
-      const v = String(valor || "").replace(/\D/g, ""), novo = v.startsWith(visto) ? v.slice(visto.length) : visto.startsWith(v) ? "" : v;
-      visto = v; juntar(novo);
+      const v = String(valor || "").replace(/\D/g, "").slice(-40), antes = visto;
+      visto = v;
+      if (v.startsWith(antes)) { juntar(v.slice(antes.length)); return; }
+      if (buf.endsWith(antes)) buf = buf.slice(0, buf.length - antes.length);
+      if (v) juntar(v); else if (buf) agendar(); else cancelar(timer);
     },
     // Enter/Tab no fim da leitura. true = era do coletor
     enter() { if (buf.length < 4) return false; comEnter = true; agendar(); return true; },

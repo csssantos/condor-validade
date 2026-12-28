@@ -951,7 +951,7 @@ function AppInner() {
 
     const known = catalog[clean];
     if (!known && !eanValido(clean)) {
-      if (clean.length < 12 && clean.length !== 8) { showToast(`Não foi possível ler o código inteiro: chegaram ${clean.length} dígitos. Bipe de novo.`, "warn"); return false; }
+      if (clean.length < 12 && clean.length !== 8) { showToast(`Não foi possível ler o código inteiro: chegaram ${clean.length} dígitos. Bipe de novo; se repetir, toque na câmera e digite o código.`, "warn"); return false; }
       showToast(`Código de barras inválido (${clean.length} dígitos): precisa ser EAN-8 (8), UPC-A (12) ou EAN-13 (13), com o último dígito de verificação certo. Confira e tente de novo.`, "warn");
       return false;
     }
@@ -1003,6 +1003,7 @@ function AppInner() {
       // exceto o próprio campo-armadilha do coletor, que deve continuar funcionando
       if (alvo && ["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName) && alvo !== coletorInputRef.current) return;
 
+      if (e.isComposing || e.keyCode === 229) return; // o aparelho está escrevendo direto no campo: vale o texto do campo, não a tecla
       if (e.key === "Enter" || e.key === "Tab") { if (coletorRef.current.enter()) e.preventDefault(); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^[0-9]$/.test(e.key)) { e.preventDefault(); coletorRef.current.tecla(e.key); } // preventDefault: o dígito não entra de novo pelo campo-armadilha
