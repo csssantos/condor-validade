@@ -7,6 +7,7 @@ import { textoFaixaOffline, textoFaixaPendente, contarFilaRonda, CHAVE_FILA_ROND
 import { etapasDoTutorial } from "../src/componentes/TutorialBipi";
 import { MODO_SIMPLES } from "../src/lib/constantes";
 import { alertasSimples, alternarAlerta, diasQueCabem, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
+import { criarColetor } from "../src/lib/coletor";
 import { linhasDescricao, montarFolhas } from "../src/lib/folhaRegistro";
 import { isoParaBR, brParaISO, mascaraData } from "../src/componentes/CampoData";
 
@@ -178,6 +179,26 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   sincronizarTutorialVisto("nunca-viu", { is_anonymous: false, user_metadata: {} }, sb);
   igual("não sincroniza se já está na conta ou nunca viu", n, 1);
 }
+// Coletor: leitura quebrada em pedaços, por tecla e por campo (relógio falso)
+{
+  const novo = () => { let agora = 0, fila = [], n = 0; const lidos = [];
+    const c = criarColetor({ valido: eanValido, aoLer: (x) => lidos.push(x), depois: (f, ms) => { fila.push({ id: ++n, em: agora + ms, f }); return n; }, cancelar: (id) => { fila = fila.filter((t) => t.id !== id); } });
+    const passar = (ms) => { agora += ms; const v = fila.filter((t) => t.em <= agora); fila = fila.filter((t) => t.em > agora); v.forEach((t) => t.f()); };
+    return { c, lidos, passar, teclas: (s, ms = 5) => { for (const d of s) { c.tecla(d); passar(ms); } } }; };
+  const E = "3228022910023";
+  let k = novo(); k.teclas(E); k.passar(100); igual("coletor: rápido", k.lidos, [E]);
+  k = novo(); k.teclas(E, 60); k.teclas("", 0); k.passar(100); igual("coletor: lento", k.lidos, [E]);
+  k = novo(); k.teclas(E.slice(0, 7)); k.passar(600); k.teclas(E.slice(7)); k.passar(100); igual("coletor: pausa no meio (caso da manteiga)", k.lidos, [E]);
+  k = novo(); k.teclas(E.slice(0, 7)); let v = ""; for (const d of E.slice(7)) { v += d; k.c.texto(v); k.passar(5); } k.passar(100); igual("coletor: foco muda de campo no meio", k.lidos, [E]);
+  k = novo(); k.c.texto(E); k.passar(100); igual("coletor: escreve tudo de uma vez", k.lidos, [E]);
+  k = novo(); k.teclas(E.slice(0, 6)); k.c.enter(); k.teclas(E.slice(6)); k.passar(100); igual("coletor: Enter fora de ordem", k.lidos, [E]);
+  k = novo(); k.teclas(E); k.c.enter(); k.passar(100); k.teclas("7891000315507"); k.c.enter(); k.passar(100); igual("coletor: dois seguidos", k.lidos, [E, "7891000315507"]);
+  k = novo(); k.teclas("40084107"); k.c.enter(); k.passar(300); igual("coletor: EAN-8 com Enter", k.lidos, ["40084107"]);
+  k = novo(); k.teclas("40084107"); k.passar(300); const cedo = k.lidos.length; k.passar(300); igual("coletor: EAN-8 sem Enter espera o resto", [cedo, k.lidos], [0, ["40084107"]]);
+  k = novo(); k.teclas("9" + E); k.passar(100); igual("coletor: dígito sobrando antes", k.lidos, [E]);
+  k = novo(); k.teclas("123"); k.passar(2000); k.teclas(E); k.passar(100); igual("coletor: resto solto é descartado", k.lidos, [E]);
+}
+
 // Modo simples e folha de registro
 {
   const base = { nome: "IOGURTE", quantidade: "3", validade: isoDaqui(8) }, av = (x) => avaliarLancamentoSimples({ ...base, ...x });

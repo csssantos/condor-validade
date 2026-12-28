@@ -38,6 +38,7 @@ import { HomeView, ProdutosDashboard } from "./telas/Home";
 import { ExpiryView } from "./telas/Lancamento";
 import { LancamentoSimples } from "./telas/LancamentoSimples";
 import { RegistroValidadeView } from "./telas/RegistroValidade";
+import { criarColetor } from "./lib/coletor";
 import { catalogoSimples, historicoVisivel, verSimples } from "./lib/simples";
 import { ProductDetailModal } from "./telas/ProdutoDetalhe";
 import { TorreControleView } from "./telas/RedeTorre";
@@ -950,6 +951,7 @@ function AppInner() {
 
     const known = catalog[clean];
     if (!known && !eanValido(clean)) {
+      if (clean.length < 12 && clean.length !== 8) { showToast(`Não foi possível ler o código inteiro: chegaram ${clean.length} dígitos. Bipe de novo.`, "warn"); return false; }
       showToast(`Código de barras inválido (${clean.length} dígitos): precisa ser EAN-8 (8), UPC-A (12) ou EAN-13 (13), com o último dígito de verificação certo. Confira e tente de novo.`, "warn");
       return false;
     }
@@ -983,17 +985,15 @@ function AppInner() {
   // 2) um campo de texto invisível sempre focado, que recebe QUALQUER tipo de entrada (inclusive via
   //    IME/composição), lido pelo onChange — cobre aparelhos que não geram keydown real.
   // Fica desligado só na tela de câmera (flow === "scan"), que já tem sua própria detecção.
-  const coletorBufferRef = useRef("");
-  const coletorTimeoutRef = useRef(null);
   const coletorInputRef = useRef(null);
   const capturarRef = useRef(null); capturarRef.current = handleBarcodeCaptured;
 
-  function confirmarLeituraColetor(codigo) {
-    clearTimeout(coletorTimeoutRef.current);
-    coletorBufferRef.current = "";
-    if (coletorInputRef.current) coletorInputRef.current.value = "";
-    if (codigo.length >= 4) capturarRef.current(codigo); // sempre a versão mais nova: o ouvinte do teclado nasce antes de o catálogo carregar
-  }
+  const coletorRef = useRef(null);
+  if (!coletorRef.current) coletorRef.current = criarColetor({
+    valido: eanValido,
+    aoLimpar: () => { if (coletorInputRef.current) coletorInputRef.current.value = ""; },
+    aoLer: (codigo) => capturarRef.current(codigo), // sempre a versão mais nova: o ouvinte do teclado nasce antes de o catálogo carregar
+  });
 
   useEffect(() => {
     if (flow === "scan") return;
@@ -1003,23 +1003,9 @@ function AppInner() {
       // exceto o próprio campo-armadilha do coletor, que deve continuar funcionando
       if (alvo && ["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName) && alvo !== coletorInputRef.current) return;
 
-      if (e.key === "Enter" || e.key === "Tab") {
-        if (coletorBufferRef.current.length >= 4) {
-          e.preventDefault();
-          confirmarLeituraColetor(coletorBufferRef.current);
-        }
-        return;
-      }
-      if (e.key.length === 1 && /[0-9]/.test(e.key)) {
-        coletorBufferRef.current = (coletorBufferRef.current + e.key).slice(0, 14);
-        clearTimeout(coletorTimeoutRef.current);
-        // coletor digita bem mais rápido que uma pessoa; uma pausa curta indica que a leitura
-        // terminou (útil pros modelos/configurações que não mandam Enter no final)
-        coletorTimeoutRef.current = setTimeout(() => {
-          if (coletorBufferRef.current.length >= 6) confirmarLeituraColetor(coletorBufferRef.current);
-          else coletorBufferRef.current = "";
-        }, 150);
-      }
+      if (e.key === "Enter" || e.key === "Tab") { if (coletorRef.current.enter()) e.preventDefault(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); coletorRef.current.tecla(e.key); } // preventDefault: o dígito não entra de novo pelo campo-armadilha
     }
     window.addEventListener("keydown", aoTeclar);
 
@@ -1040,19 +1026,9 @@ function AppInner() {
       window.removeEventListener("keydown", aoTeclar);
       clearInterval(intervaloFoco);
       document.removeEventListener("visibilitychange", manterFoco);
-      clearTimeout(coletorTimeoutRef.current);
+      coletorRef.current.limpar();
     };
   }, [flow]);
-
-  function aoMudarCampoColetor(e) {
-    const valor = apenasNumeros(e.target.value, 14);
-    coletorBufferRef.current = valor;
-    clearTimeout(coletorTimeoutRef.current);
-    if (valor.length >= 14) { confirmarLeituraColetor(valor); return; }
-    coletorTimeoutRef.current = setTimeout(() => {
-      if (coletorBufferRef.current.length >= 6) confirmarLeituraColetor(coletorBufferRef.current);
-    }, 180);
-  }
 
   // Item 8: itens de balança compartilham o cadastro pelo "código-base", não pelo código completo escaneado
   // (que muda a cada pesagem) — assim uma pesagem nova do mesmo produto já vem com nome/setor preenchidos.
@@ -1769,8 +1745,7 @@ function AppInner() {
           o aparelho envia via IME/composição em vez de evento de teclado real. Ver useEffect acima.
           Ativo em qualquer tela do app, exceto na câmera (que já tem detecção própria). */}
       {flow !== "scan" && (
-        <input ref={coletorInputRef} onChange={aoMudarCampoColetor}
-          onKeyDown={(e) => { if (e.key === "Enter" && coletorBufferRef.current.length >= 4) { e.preventDefault(); confirmarLeituraColetor(coletorBufferRef.current); } }}
+        <input ref={coletorInputRef} onChange={(e) => coletorRef.current.texto(e.target.value)}
           inputMode="none" autoComplete="off"
           style={{ position: "fixed", top: 0, left: 0, width: 1, height: 1, opacity: 0, border: "none", padding: 0, pointerEvents: "none" }}
           aria-hidden="true" tabIndex={-1} />
