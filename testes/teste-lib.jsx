@@ -189,7 +189,7 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   igual("simples: ano digitado errado", [av({ validade: "0026-12-30" }).ok, av({ validade: "9999-01-01" }).ok], [false, false]);
   igual("simples: editar sem mudar a validade longa passa", av({ validade: isoDaqui(40), validadeAnterior: isoDaqui(40) }).ok, true);
   igual("simples: última data = hoje + 10 (vira o mês e o ano)", ultimaDataSimples(new Date(2026, 11, 28)), "2027-01-07");
-  igual("simples: alertas cabem antes do vencimento", [alertasSimples(isoDaqui(10)), alertasSimples(isoDaqui(4)).padrao, alertasSimples(isoDaqui(1)).padrao, alertasSimples(isoDaqui(-3)).padrao], [{ opcoes: [7, 5, 3, 2, 1], padrao: [5, 2, 1] }, [2, 1], [1], [1]]);
+  igual("simples: alertas cabem antes do vencimento", [alertasSimples(isoDaqui(10)), alertasSimples(isoDaqui(4)).padrao, alertasSimples(isoDaqui(1)).padrao, alertasSimples(isoDaqui(-3)).padrao], [{ opcoes: [8, 7, 6, 5, 4, 3, 2, 1], padrao: [5, 2, 1] }, [2, 1], [1], [1]]);
   const cat = { barcode: "1", nome: "A", setor: "Padaria", foto: "f", precoUnitario: 9, tamanho: "5" };
   igual("simples: lote com foto/nome antigos não mexe no catálogo", catalogoSimples({ atual: cat, antes: { nome: "VELHO", foto: null }, depois: { nome: "VELHO", foto: null, setor: "X" }, chave: "1" }), null);
   igual("simples: catálogo muda só no que a pessoa trocou", catalogoSimples({ atual: cat, antes: { nome: "A", foto: "f" }, depois: { nome: "A", foto: "g", setor: "X" }, chave: "1" }), { ...cat, foto: "g", soSeNovo: false });

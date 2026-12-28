@@ -12,12 +12,19 @@ function ultimaDataSimples(hoje = new Date()) {
 /** Vencido = a data já passou. Vence hoje ainda conta como "a vencer". */
 const ehVencido = (validade) => diasRestantes(validade) < 0;
 
+const DIAS_ALERTA = [8, 7, 6, 5, 4, 3, 2, 1]; // botões "avisar quantos dias antes"
 /** Avisos possíveis (dias antes) e os que já vêm marcados. */
 function alertasSimples(validade) {
   const d = validade ? diasRestantes(validade) : DIAS_MAX_SIMPLES;
   const cabem = (l) => { const r = l.filter((n) => n < d); return r.length ? r : [1]; };
-  return { opcoes: cabem([7, 5, 3, 2, 1]), padrao: cabem([5, 2, 1]) };
+  return { opcoes: cabem(DIAS_ALERTA), padrao: cabem([5, 2, 1]) };
 }
+
+// a última escolha de dias da pessoa vale para os próximos lançamentos (só neste aparelho)
+const CHAVE_ALERTA = "avdc_alerta_dias";
+const limparDias = (v) => (Array.isArray(v) ? DIAS_ALERTA.filter((n) => v.includes(n)) : []);
+function lerAlertaPreferido() { try { const v = limparDias(JSON.parse(localStorage.getItem(CHAVE_ALERTA))); return v.length ? v : null; } catch { return null; } }
+function gravarAlertaPreferido(dias) { try { const v = limparDias(dias); if (v.length) localStorage.setItem(CHAVE_ALERTA, JSON.stringify(v)); } catch { /* sem espaço: usa o padrão */ } }
 
 /** Diz se dá para salvar e, se não der, por quê (o banco repete as mesmas regras). `aviso` não impede de lançar. */
 function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior }) {
@@ -70,4 +77,4 @@ function historicoVisivel(lista) {
   return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false, porPeso: false }));
 }
 
-export { alertasSimples, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples };
+export { alertasSimples, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, ultimaDataSimples, verSimples };

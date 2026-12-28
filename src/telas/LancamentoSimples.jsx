@@ -8,7 +8,7 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED, RED_DARK, RED_SOFT, SETOR_PADRAO_SIMPL
 import { diasRestantes, formatarData } from "../lib/formatos";
 import { guardaVoltar } from "../lib/gestos";
 import { buscarProdutoPorCodigo } from "../lib/notificacoes";
-import { alertasSimples, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, ehVencido } from "../lib/simples";
+import { alertasSimples, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, ehVencido, gravarAlertaPreferido, lerAlertaPreferido } from "../lib/simples";
 import { compressImage, formatarNomeProfissional, sanitizarTexto } from "../lib/utilidades";
 
 function LancamentoSimples({ T, product, barcode, conhecido, editing, items, setorDaPessoa, onBipar, onCancel, onSave }) {
@@ -18,8 +18,8 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
   const [base, setBase] = useState({ nome: product.nome || "", foto: product.foto || null }); // o que veio pronto (cadastro ou internet), para saber se a pessoa mexeu
   const [quantidade, setQuantidade] = useState(qtdInicial);
   const [validade, setValidade] = useState(editing ? editing.validade || "" : "");
-  const [dias, setDias] = useState(editing ? [editing.diasAlerta, ...(editing.diasAlertaExtras || [])].filter(Boolean) : null); // null = automático
-  const [mudarAlerta, setMudarAlerta] = useState(false);
+  const [dias, setDias] = useState(editing ? [editing.diasAlerta, ...(editing.diasAlertaExtras || [])].filter(Boolean) : lerAlertaPreferido()); // null = automático
+  const [mexeuAlerta, setMexeuAlerta] = useState(false);
   const [confirmarDup, setConfirmarDup] = useState(false);
   const [carregandoFoto, setCarregandoFoto] = useState(false);
   const [erroFoto, setErroFoto] = useState(false);
@@ -44,7 +44,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
 
   const { opcoes, padrao } = useMemo(() => alertasSimples(validade), [validade]);
   const diasEf = (() => { const f = (dias || padrao).filter((d) => opcoes.includes(d)); return f.length ? f : padrao; })().slice().sort((a, b) => b - a);
-  const alternarDia = (n) => setDias(diasEf.includes(n) ? (diasEf.length > 1 ? diasEf.filter((d) => d !== n) : diasEf) : diasEf.length >= 3 ? diasEf : [...diasEf, n]);
+  const alternarDia = (n) => { setMexeuAlerta(true); setDias(diasEf.includes(n) ? (diasEf.length > 1 ? diasEf.filter((d) => d !== n) : diasEf) : [...diasEf, n]); }; // sempre fica ao menos um
   const semAlerta = !!validade && (ehVencido(validade) || diasRestantes(validade) === 0); // vencido ou vence hoje: não há o que avisar antes
 
   const av = avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior: editing?.validade });
@@ -52,7 +52,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
   const suspeita = dataSuspeita(validade) && validade !== editing?.validade;
   useEffect(() => { setConfirmarDup(false); }, [validade, quantidade]);
 
-  const sujo = validade !== (editing?.validade || "") || nome !== base.nome || (foto || null) !== base.foto || quantidade !== qtdInicial || (!!editing && !!dias && mudarAlerta);
+  const sujo = validade !== (editing?.validade || "") || nome !== base.nome || (foto || null) !== base.foto || quantidade !== qtdInicial || (!!editing && mexeuAlerta);
   useEffect(() => {
     guardaVoltar.fn = () => salvandoRef.current || !sujo || window.confirm("Sair e perder o que você digitou?");
     return () => { guardaVoltar.fn = null; };
@@ -83,6 +83,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
     if (!av.ok || carregandoFoto || salvandoRef.current) return;
     if ((repetido || suspeita) && !confirmarDup) { setConfirmarDup(true); return; }
     salvandoRef.current = true;
+    if (mexeuAlerta && !editing) gravarAlertaPreferido(diasEf);
     onSave({
       produto: { nome: nome.trim() === (product.nome || "").trim() ? product.nome : formatarNomeProfissional(nome.trim()), foto, setor: product.setor || setorDaPessoa || SETOR_PADRAO_SIMPLES, subsetor: product.subsetor || null },
       dados: { validade, quantidade: Number(quantidade), diasAlerta: diasEf[0], diasAlertaExtras: diasEf.slice(1) },
@@ -131,20 +132,16 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
             <button type="button" onClick={() => passo(1)} aria-label="Aumentar" style={{ background: T.chipBg, color: T.text }} className="w-14 rounded-xl flex items-center justify-center active:scale-[.97] transition-transform"><Plus size={18} /></button>
           </div>
         </div>
-        {av.ok && !semAlerta && (
-          <div style={{ background: T.chipBg }} className="rounded-xl px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <Bell size={15} color={T.subtext} className="shrink-0" />
-              <p className="text-[0.8125rem] flex-1">Avisar <strong>{diasEf.join(", ")} dia{diasEf.length === 1 && diasEf[0] === 1 ? "" : "s"}</strong> antes</p>
-              {opcoes.length > 1 && <button type="button" onClick={() => setMudarAlerta((v) => !v)} aria-expanded={mudarAlerta} style={{ color: BLUE }} className="text-[0.8125rem] font-bold px-2 min-h-[2.25rem]">{mudarAlerta ? "Fechar" : "Mudar"}</button>}
+        {!semAlerta && (
+          <div role="group" aria-label="Avisar quantos dias antes de vencer">
+            <span className={`${rotulo} flex items-center gap-1.5`}><Bell size={15} color={T.subtext} className="shrink-0" /> Avisar quantos dias antes</span>
+            <div className="grid grid-cols-4 gap-2">
+              {DIAS_ALERTA.map((n) => {
+                const cabe = opcoes.includes(n), ativo = cabe && diasEf.includes(n);
+                return <button key={n} type="button" disabled={!cabe} aria-pressed={ativo} aria-label={`${n} dia${n === 1 ? "" : "s"} antes`} onClick={() => alternarDia(n)} style={ativo ? { background: BLUE, color: "#fff" } : { background: T.chipBg, color: T.text }} className="min-h-[2.75rem] rounded-xl text-sm font-bold disabled:opacity-35 active:scale-[.97] transition-transform">{n} dia{n === 1 ? "" : "s"}</button>;
+              })}
             </div>
-            {mudarAlerta && opcoes.length > 1 && (
-              <div className="grid grid-cols-5 gap-1.5 mt-2" role="group" aria-label="Dias de antecedência (até 3)">
-                {[7, 5, 3, 2, 1].map((n) => (
-                  <button key={n} type="button" disabled={!opcoes.includes(n)} aria-pressed={diasEf.includes(n)} onClick={() => alternarDia(n)} style={diasEf.includes(n) ? { background: BLUE, color: "#fff" } : { background: T.card, color: T.text }} className="min-h-[2.75rem] rounded-xl text-sm font-bold disabled:opacity-35">{n}</button>
-                ))}
-              </div>
-            )}
+            <p style={{ color: T.subtext }} className="text-[0.75rem] mt-2">Pode marcar mais de um. O app lembra a sua escolha no próximo lançamento.</p>
           </div>
         )}
       </section>
