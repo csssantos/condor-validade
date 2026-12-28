@@ -225,6 +225,8 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   igual("quilo: aceita vírgula, ponto e até 3 casas", ["1,250", "0.5", "0,001", "0", "1,2345", "", "12345", "1,"].map((q) => lerQuantidade(q, true)), [1.25, 0.5, 0.001, null, null, null, null, null]);
   igual("quilo: unidade só inteira, avisa se tem vírgula; teto de 500 kg", [lerQuantidade("1,5", false), /quilo/i.test(av({ quantidade: "1,5" }).motivo), lerQuantidade("500", true), lerQuantidade("1250", true), lerQuantidade("501", true)], [null, true, 500, null, null]);
   igual("quilo: texto", [textoQuantidade({ quantidade: 1.25, porPeso: true }), textoQuantidade({ quantidade: 9 })], ["1,25 kg", "9 un"]);
+  { const b = montarFolhas({ itens: [{ nome: "X", validade: "2027-01-01", quantidade: 1 }], vencido: false, auditor: "Cauã", data: "2026-12-28", branco: true });
+    igual("folha em branco: 1 folha, sem X, item, auditor e data; com logo e 30 linhas", [b.length, b[0].some((o) => ["X", "Cauã", "28/12/2026", "OPLS"].includes(o.s)), b[0].some((o) => o.t === "img" && /^data:image/.test(o.src)), b[0].some((o) => o.s === "30")], [1, false, true, true]); }
   igual("folha: peso sai com kg", montarFolhas({ itens: [{ nome: "X", validade: "2027-01-01", quantidade: 0.326, porPeso: true }], vencido: false, data: "2026-12-28" })[0].some((o) => o.s === "0,326 kg"), true);
   igual("alerta: escolha longa não se perde num produto curto", [diasQueCabem([8, 5, 2], isoDaqui(3)), alternarAlerta([8, 5, 2], 1, isoDaqui(3)), diasQueCabem([8, 7], isoDaqui(4)), diasQueCabem([8, 7, 6, 5], isoDaqui(10))], [[2], [8, 5, 2, 1], [2, 1], [8, 7, 6, 5]]);
   igual("alerta: sempre fica um aviso que cabe", [alternarAlerta([8, 2], 2, isoDaqui(3)), alternarAlerta(null, 5, isoDaqui(10))], [null, [2, 1]]);
