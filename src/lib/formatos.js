@@ -12,6 +12,9 @@ function diasRestantes(validadeISO) {
   return Math.round((v - hoje) / 86400000);
 }
 
+/** "9 un" ou "1,25 kg" */
+const textoQuantidade = (i) => (i.porPeso ? `${(Number(i.quantidade) || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${i.quantidade || 1} un`);
+
 function formatarData(iso) {
   if (!iso) return "—";
   const [y, m, d] = String(iso).split("-");
@@ -175,4 +178,4 @@ function abreviarNumero(v) {
 // Data de hoje no fuso do aparelho (AAAA-MM-DD). Única implementação: não usar toISOString (é UTC e vira "amanhã" à noite).
 function hojeISOLocal() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 
-export { hojeISOLocal, FAIXAS_DESCONTO, MESES_EXTENSO, PermissoesContext, abreviarNumero, calcularOpcoesAlerta, chaveDia, descontoSugerido, diasRestantes, formatarData, formatarDataExtenso, formatarDataHora, formatarDataHoraExtenso, formatarHora, formatarMoeda, getStatus, getTokens, precisaNotificar, saudacaoDoDia, statusStyles, sugestaoDesconto, useFormatarMoedaComCamada, useValoresVisiveis };
+export { textoQuantidade, hojeISOLocal, FAIXAS_DESCONTO, MESES_EXTENSO, PermissoesContext, abreviarNumero, calcularOpcoesAlerta, chaveDia, descontoSugerido, diasRestantes, formatarData, formatarDataExtenso, formatarDataHora, formatarDataHoraExtenso, formatarHora, formatarMoeda, getStatus, getTokens, precisaNotificar, saudacaoDoDia, statusStyles, sugestaoDesconto, useFormatarMoedaComCamada, useValoresVisiveis };

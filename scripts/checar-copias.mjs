@@ -26,7 +26,7 @@ else console.log(`ok: subcategorias do bot idênticas às do app (${Object.keys(
 const chave = (t) => /const MODO_SIMPLES = (true|false);/.exec(t)?.[1], per = (t) => /const SETORES_PERECIVEIS = (\[[^\]]*\]);/.exec(t)?.[1];
 const tApp = ler("src/lib/constantes.js"), tBot = ler("supabase/functions/telegram-bot/index.ts");
 if (!chave(tApp) || chave(tApp) !== chave(tBot)) ruim("MODO_SIMPLES do bot difere do app (ligue/desligue nos dois)");
-else if (!/DIAS_MAX_SIMPLES = 10;/.test(tApp) || !/DIAS_MAX_SIMPLES = 10;/.test(tBot) || !/hoje_br\(\) \+ 10/.test(ler("supabase-modo-simples.sql"))) ruim("DIAS_MAX_SIMPLES difere entre app, bot e supabase-modo-simples.sql");
+else if (!/DIAS_MAX_SIMPLES = 30;/.test(tApp) || !/DIAS_MAX_SIMPLES = 30;/.test(tBot) || !/hoje_br\(\) \+ 30/.test(ler("supabase-modo-simples.sql"))) ruim("DIAS_MAX_SIMPLES difere entre app, bot e supabase-modo-simples.sql");
 else if (!per(tApp) || per(tApp) !== per(tBot)) ruim("SETORES_PERECIVEIS do bot difere do app");
 else console.log(`ok: modo simples igual no app e no bot (${chave(tApp)})`);
 // 4) regra da etiqueta de balança igual no app e no bot

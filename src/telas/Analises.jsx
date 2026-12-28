@@ -8,7 +8,7 @@ import { Thumb } from "../componentes/ItemCards";
 import { DashArea, DashBadge, DashCard, DashHBars, DashKpi, DashPageHeader, DashTable, DashTabs } from "../componentes/dash";
 import { BarraRank, CartaoNovo, EstadoVazioNovo, FaixaChips, PilulasPalco, ValorPalco } from "../componentes/ui";
 import { BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao } from "../lib/constantes";
-import { abreviarNumero, formatarData, formatarDataExtenso, formatarDataHora, formatarDataHoraExtenso, formatarMoeda, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
+import { abreviarNumero, formatarData, textoQuantidade, formatarDataExtenso, formatarDataHora, formatarDataHoraExtenso, formatarMoeda, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
 import { calcularPrioridade, codigoVisivel, downloadCSV, downloadPlanilha } from "../lib/utilidades";
 import { PrioridadeMobile } from "./RedeTorre";
@@ -71,7 +71,7 @@ function HistoricoDashboard({ T, filtrado, periodo, setPeriodo, valorPerdido, va
     { key: "setor", label: "Setor", render: (h) => <span style={{ color: T.subtext }}>{h.setor}</span> },
     { key: "data", label: "Baixa", render: (h) => <span className="text-xs tabular-nums">{formatarDataHora(h.dataBaixa)}</span> },
     { key: "motivo", label: "Ação", render: (h) => <DashBadge bg={h.vencidoAntes ? RED_SOFT : BLUE_SOFT} color={h.vencidoAntes ? RED_DARK : BLUE_DARK}>{h.motivo}</DashBadge> },
-    { key: "qtd", label: "Qtd", align: "right", render: (h) => <span className="tabular-nums">{h.quantidade || 1}</span> },
+    { key: "qtd", label: "Qtd", align: "right", render: (h) => <span className="tabular-nums">{h.porPeso ? textoQuantidade(h) : h.quantidade || 1}</span> },
     ...(MODO_SIMPLES ? [] : [{ key: "valor", label: "Valor", align: "right", render: (h) => <span className="font-semibold tabular-nums">{fmt((Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0))}</span> }]),
     { key: "por", label: "Responsável", render: (h) => <span style={{ color: T.subtext }} className="text-xs">{h.registradoPor || "—"}</span> },
   ];
@@ -86,7 +86,7 @@ function HistoricoDashboard({ T, filtrado, periodo, setPeriodo, valorPerdido, va
         </>} />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
         <DashKpi T={T} label="Perda por vencimento" value={MODO_SIMPLES ? vencidas : fmt(valorPerdido)} sub="baixas de produto vencido" Icon={TrendingDown} accent={RED_DARK} />
-        <DashKpi T={T} label={MODO_SIMPLES ? "Unidades baixadas" : "Valor movimentado"} value={MODO_SIMPLES ? filtrado.reduce((a, h) => a + (Number(h.quantidade) || 1), 0) : fmt(valorTotalMovimentado)} sub="todas as baixas" Icon={Boxes} accent={BLUE} />
+        <DashKpi T={T} label={MODO_SIMPLES ? "Unidades baixadas" : "Valor movimentado"} value={MODO_SIMPLES ? filtrado.filter((h) => !h.porPeso).reduce((a, h) => a + (Number(h.quantidade) || 1), 0) : fmt(valorTotalMovimentado)} sub="todas as baixas" Icon={Boxes} accent={BLUE} />
         <DashKpi T={T} label="Baixas registradas" value={filtrado.length} sub={`nos últimos ${periodo} dias`} Icon={History} accent="#1F9D55" />
         <DashKpi T={T} label="Reincidentes" value={reincidentes.length} sub="produtos com 3+ perdas" Icon={AlertTriangle} accent="#C98A0C" />
       </div>
@@ -256,7 +256,7 @@ function HistoricoView({ T, historico, items, usuario }) {
     <div className="lg:hidden px-4 pt-4 pb-6">
       <PalcoPagina className="mb-4" titulo="Histórico de baixas" subtitulo={`Últimos ${periodo} dias`}>
         {!MODO_SIMPLES && <ValorPalco rotulo="Perda confirmada (vencidos)" valor={formatarMoeda(valorPerdido)} />}
-        <PilulasPalco itens={[["Baixas", filtrado.length, "#F5A524"], ["Vencidos", filtrado.filter((h) => h.vencidoAntes).length, "#E31E24"], MODO_SIMPLES ? ["Unidades", filtrado.reduce((a, h) => a + (Number(h.quantidade) || 1), 0), "#34C77B"] : ["Movimentado", abreviarNumero(valorTotalMovimentado), "#34C77B"]]} />
+        <PilulasPalco itens={[["Baixas", filtrado.length, "#F5A524"], ["Vencidos", filtrado.filter((h) => h.vencidoAntes).length, "#E31E24"], MODO_SIMPLES ? ["Unidades", filtrado.filter((h) => !h.porPeso).reduce((a, h) => a + (Number(h.quantidade) || 1), 0), "#34C77B"] : ["Movimentado", abreviarNumero(valorTotalMovimentado), "#34C77B"]]} />
       </PalcoPagina>
 
       <div className="flex items-center gap-2 mb-3.5">
@@ -316,7 +316,7 @@ function HistoricoView({ T, historico, items, usuario }) {
               </div>
               <div className="flex flex-col items-end gap-1 shrink-0">
                 <span style={h.vencidoAntes ? { background: RED_SOFT, color: RED_DARK } : { background: BLUE_SOFT, color: BLUE_DARK }} className="text-[0.6562rem] font-bold px-2.5 py-1 rounded-full text-right">{h.motivo}</span>
-                <span style={{ color: T.subtext }} className="text-[0.75rem] font-semibold tabular-nums">{h.quantidade || 1} un</span>
+                <span style={{ color: T.subtext }} className="text-[0.75rem] font-semibold tabular-nums">{textoQuantidade(h)}</span>
               </div>
             </motion.div>
           ))}

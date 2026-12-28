@@ -38,8 +38,16 @@ const limparDias = (v) => (Array.isArray(v) ? DIAS_ALERTA.filter((n) => v.includ
 function lerAlertaPreferido() { try { const v = limparDias(JSON.parse(localStorage.getItem(CHAVE_ALERTA))); return v.length ? v : null; } catch { return null; } }
 function gravarAlertaPreferido(dias) { try { const v = limparDias(dias); if (v.length) localStorage.setItem(CHAVE_ALERTA, JSON.stringify(v)); } catch { /* sem espaço: usa o padrão */ } }
 
+/** Texto do campo → número. Unidade: inteiro de 1 a 99999. Quilo: 0,001 a 500, vírgula ou ponto, até 3 casas. Inválido = null. */
+function lerQuantidade(texto, porPeso) {
+  const t = String(texto ?? "").trim().replace(",", ".");
+  if (!(porPeso ? /^\d{1,3}(\.\d{1,3})?$/ : /^\d{1,5}$/).test(t)) return null;
+  const q = Number(t);
+  return q >= (porPeso ? 0.001 : 1) && (!porPeso || q <= 500) ? q : null;
+}
+
 /** Diz se dá para salvar e, se não der, por quê (o banco repete as mesmas regras). `aviso` não impede de lançar. */
-function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior }) {
+function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior, porPeso }) {
   const nao = (motivo) => ({ ok: false, motivo, aviso: "" });
   if (!String(nome || "").trim()) return nao("Informe o nome do produto.");
   if (!validade) return nao("Informe a data de validade.");
@@ -48,15 +56,15 @@ function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior
     if (!(d >= -365) || d > 3650) return nao("Confira o ano da validade.");
     if (d > DIAS_MAX_SIMPLES) return nao(`Só dá para lançar o que vence em até ${DIAS_MAX_SIMPLES} dias (até ${formatarData(ultimaDataSimples())}).`);
   }
-  const q = Number(quantidade);
-  if (!/^\d+$/.test(String(quantidade)) || q < 1 || q > 99999) return nao("Informe a quantidade (de 1 a 99999).");
+  const q = lerQuantidade(quantidade, porPeso);
+  if (q == null) return nao(porPeso ? "Informe o peso em quilos, até 500 (ex.: 1,250). Em gramas, 250 g = 0,250." : /[.,]/.test(String(quantidade)) ? "Com vírgula é em quilo? Toque em Quilo (kg)." : "Informe a quantidade (de 1 a 99999).");
   return { ok: true, motivo: "", aviso: d < 0 ? "Produto vencido: retire da área de venda agora. Ele entra na folha de vencidos." : d <= 2 ? "Vence em até 2 dias: leve ao gerente ou encarregado para pedir o preço direto." : "" };
 }
 
 /** Item sem os campos desligados e com o setor da folha (só para MOSTRAR; o registro original nunca é alterado). */
 function verSimples(item) {
   if (!MODO_SIMPLES || !item) return item;
-  return { ...item, setor: SETOR_FOLHA, subsetor: null, tamanho: null, unidadeMedida: null, precoUnitario: 0, emPromocao: false, precoPromocional: null, lote: null, semLote: false, categoriaGiro: null, politicaTroca: null, familia: null, pedidoTipo: null, pedidoCampanha: null, pedidoValor: null, porPeso: false };
+  return { ...item, setor: SETOR_FOLHA, subsetor: null, tamanho: null, unidadeMedida: null, precoUnitario: 0, emPromocao: false, precoPromocional: null, lote: null, semLote: false, categoriaGiro: null, politicaTroca: null, familia: null, pedidoTipo: null, pedidoCampanha: null, pedidoValor: null };
 }
 
 /** Vencido há mais de 30 dias costuma ser ano digitado errado: a tela pede para tocar de novo. */
@@ -86,7 +94,7 @@ function codigoNoFim(texto) {
 function historicoVisivel(lista) {
   if (!MODO_SIMPLES) return lista;
   const corte = Date.parse(INICIO_SIMPLES);
-  return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false, porPeso: false }));
+  return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false }));
 }
 
-export { alertasSimples, alternarAlerta, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, ultimaDataSimples, verSimples };
+export { alertasSimples, alternarAlerta, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, lerQuantidade, ultimaDataSimples, verSimples };

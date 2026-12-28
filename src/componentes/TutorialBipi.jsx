@@ -48,7 +48,7 @@ export function etapasDoTutorial({ nivel, promotor, pc }) {
     e.push({ id: "bipar", titulo: "Bipe o produto", fala: "Toque no botão vermelho da câmera e aponte para o código de barras.", Icone: Camera, cor: "#E31E24",
       itens: [["Botão vermelho no meio da barra de baixo", Camera], ["Lê o código de barras de qualquer produto", Hash], ["Produto da balança também", Package]] });
     if (MODO_SIMPLES) e.push({ id: "lancar", titulo: "Uma tela só", fala: "Confira a foto e o nome, diga quando vence e quantas unidades tem. Pronto!", Icone: CalendarDays, cor: "#1F9D55",
-      itens: [["Data no formato dd/mm/aaaa", CalendarDays], ["Quantidade em unidades", Hash], ["Só o que vence em até 10 dias, ou já venceu", AlertTriangle]] });
+      itens: [["Data no formato dd/mm/aaaa", CalendarDays], ["Quantidade em unidades ou em quilos", Hash], ["Só o que vence em até 30 dias, ou já venceu", AlertTriangle]] });
     else e.push({ id: "lancar", titulo: "Validade, lote e quantidade", fala: "Digite a data da embalagem, o lote impresso perto dela e quantas unidades tem.", Icone: CalendarDays, cor: "#1F9D55",
       itens: [["Data no formato dd/mm/aaaa", CalendarDays], ["Lote igual ao já lançado? Eu só somo", Tag], encarregado ? ["Vence em até 2 dias? Não lança: peça o preço direto", AlertTriangle] : ["Sem lote impresso? Marque a opção", Hash]] });
     if (!encarregado && !MODO_SIMPLES) e.push({ id: "perto", titulo: "Vence em até 2 dias?", fala: "Aí não lança: leve ao encarregado ou gerente para pedir o preço direto.", Icone: AlertTriangle, cor: "#F59E0B",

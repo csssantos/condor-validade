@@ -1106,7 +1106,7 @@ function AppInner() {
       setCatalog((prev) => ({ ...prev, [chave]: entrada }));
       gravarCatalogo(chave, entrada);
     }
-    saveAlertItem(editingItemId ? dados : { ...dados, porPeso: false, lote: null, semLote: true, local: "loja", observacoes: "", emPromocao: false, precoPromocional: null, notificado10d: true }, completo); // notificado10d: quem acabou de lançar não recebe push do próprio lançamento; os avisos seguem nos dias escolhidos
+    saveAlertItem(editingItemId ? dados : { ...dados, lote: null, semLote: true, local: "loja", observacoes: "", emPromocao: false, precoPromocional: null, notificado10d: true }, completo); // notificado10d: quem acabou de lançar não recebe push do próprio lançamento; os avisos seguem nos dias escolhidos
   }
 
   function saveAlertItem(dados, produto = draftProduct) {
