@@ -10,6 +10,10 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED_DARK, RED_SOFT } from "../lib/constante
 //  - ate: nível máximo do cargo que vê o item (7 = todos, 5 = encarregado e acima, 4 = gerência e acima, 2 = regional e dev, 1 = só dev)
 // Quem tem cargo abaixo do exigido não vê o item; quem tem cargo igual ou acima vê, com a etiqueta do público.
 const NOVIDADES = [
+  { id: "2026-12-28-folha", data: "28/12/2026", itens: [
+    { tipo: "adicionado", ate: 7, texto: "Registro: agora dá para imprimir a folha em branco, para anotar à mão." },
+    { tipo: "melhorado", ate: 7, texto: "Registro: a folha já sai com a logo do Grupo Zonta em preto. Se você já tinha posto outra, toque em Voltar para a do Grupo Zonta." },
+  ] },
   { id: "2026-12-28-quilo", data: "28/12/2026", itens: [
     { tipo: "adicionado", ate: 7, texto: "Ao lançar, escolha se a quantidade é em Unidade ou em Quilo (ex.: 1,250 kg). Na folha de registro o peso sai com kg." },
     { tipo: "melhorado", ate: 7, texto: "Agora dá para lançar o que vence em até 30 dias." },
