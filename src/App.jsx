@@ -27,7 +27,7 @@ import { chaveBaseNotif, chaveNotifItem, dispararNotificacao, inscreverPush, ehN
 import { campanhaValida, eanValido, limiteSomaLote, normalizarCampanha, textoLote } from "./lib/produto";
 import { usarDadosGerenciais } from "./lib/relatoriosPDF";
 import { useDesktop, useTelaLarga } from "./lib/tela";
-import { CONFIG_BALANCA_PADRAO, apenasNumeros, parseCodigoBalanca, playBeep, sanitizarTexto } from "./lib/utilidades";
+import { CONFIG_BALANCA_PADRAO, apenasNumeros, codigoDaEtiqueta, codigoVisivel, parseCodigoBalanca, playBeep, sanitizarTexto } from "./lib/utilidades";
 import { AuditoriaView, HistoricoView, PrioridadeInteligenteView } from "./telas/Analises";
 import { AuthScreen } from "./telas/AuthScreen";
 import { ConfirmProductView } from "./telas/Confirmar";
@@ -912,6 +912,15 @@ function AppInner() {
     } finally { notifTrocandoRef.current = false; }
   }
 
+  // produto da etiqueta de balança: pelo código curto ou, se foi cadastrado antes com o código inteiro de uma pesagem, por ele
+  function produtoDaEtiqueta(codigoBase) {
+    const direto = catalog[`bal:${codigoBase}`]; if (direto) return direto;
+    const antigo = Object.keys(catalog).find((b) => codigoDaEtiqueta(b) === codigoBase);
+    if (!antigo) return null;
+    const { nome, foto, setor, subsetor } = catalog[antigo];
+    return { nome, foto, setor, subsetor };
+  }
+
   function handleBarcodeCaptured(codeRaw) {
     const clean = apenasNumeros(codeRaw, 14);
     if (clean.length < 4) {
@@ -922,7 +931,7 @@ function AppInner() {
     // Item 8: código de balança (peso/preço embutido) — cada pesagem gera um código FINAL diferente,
     // então o cadastro é feito por um "código-base" (5 dígitos do meio), compartilhado entre todas as
     // pesagens do mesmo produto, mesmo que o código completo escaneado nunca se repita.
-    const balanca = parseCodigoBalanca(clean, configBalanca);
+    const balanca = eanValido(clean) ? parseCodigoBalanca(clean, configBalanca) : null; // dígito verificador errado = leitura ruim, não vira outro produto
     if (MODO_SIMPLES && flow === "confirm") { // bipou com um lançamento aberto
       if ((balanca ? `bal:${balanca.codigoBase}` : clean) === pendingBarcode) return; // o mesmo produto: não muda nada
       if (guardaVoltar.fn && !guardaVoltar.fn()) return false; // tem dado digitado e a pessoa preferiu continuar nele
@@ -930,7 +939,7 @@ function AppInner() {
     if (MODO_SIMPLES) { clearTimeout(toastTimerRef.current); setToast(null); } // o aviso anterior cobriria o botão Lançar
     if (balanca) {
       playBeep(prefs.som);
-      if (MODO_SIMPLES) { setEditingItemId(null); setPendingBarcode(`bal:${balanca.codigoBase}`); setDraftProduct({ nome: "", setor: "", foto: null, ...(catalog[`bal:${balanca.codigoBase}`] || {}), codigoBaseBalanca: balanca.codigoBase }); setIntencaoFluxo("validade"); setFlow("confirm"); return; }
+      if (MODO_SIMPLES) { setEditingItemId(null); setPendingBarcode(`bal:${balanca.codigoBase}`); setDraftProduct({ nome: "", setor: "", foto: null, ...(produtoDaEtiqueta(balanca.codigoBase) || {}), codigoBaseBalanca: balanca.codigoBase }); setIntencaoFluxo("validade"); setFlow("confirm"); return; }
       setPendingBarcode(clean);
       const chaveCatalogo = `bal:${balanca.codigoBase}`;
       const known = catalog[chaveCatalogo];
@@ -1378,8 +1387,8 @@ function AppInner() {
       const dias = st.d;
       const diasTxt = dias === null ? "" : dias < 0 ? `venceu há ${-dias} dia${-dias === 1 ? "" : "s"}` : dias === 0 ? "vence hoje" : `falta${dias === 1 ? "" : "m"} ${dias} dia${dias === 1 ? "" : "s"}`;
       const qtd = item.quantidade ? `${String(item.quantidade).replace(".", ",")} ${item.porPeso ? "kg" : "un"}` : "";
-      const interno = /^(int|bal):/.test(String(item.barcode || ""));
-      texto = `${item.nome}\nSetor: ${item.setor}${interno ? "" : `\nCódigo: ${item.barcode}`}${temVal ? `\nValidade: ${formatarData(item.validade)} (${st.label})` : ""}${textoLote(item) ? `\nLote: ${textoLote(item)}` : ""}${item.pedidoTipo ? `\nCampanha: ${item.pedidoTipo === "preco_direto" ? "preço direto" : "promoção"}${item.pedidoCampanha ? ` nº ${item.pedidoCampanha}` : ""}${item.pedidoValor != null ? ` · R$ ${Number(item.pedidoValor).toFixed(2).replace(".", ",")} (sugestão)` : ""}` : ""}\nGerado em ${geradoEm}`;
+      const interno = /^int:/.test(String(item.barcode || ""));
+      texto = `${item.nome}\nSetor: ${item.setor}${interno ? "" : `\nCódigo: ${codigoVisivel(item.barcode)}`}${temVal ? `\nValidade: ${formatarData(item.validade)} (${st.label})` : ""}${textoLote(item) ? `\nLote: ${textoLote(item)}` : ""}${item.pedidoTipo ? `\nCampanha: ${item.pedidoTipo === "preco_direto" ? "preço direto" : "promoção"}${item.pedidoCampanha ? ` nº ${item.pedidoCampanha}` : ""}${item.pedidoValor != null ? ` · R$ ${Number(item.pedidoValor).toFixed(2).replace(".", ",")} (sugestão)` : ""}` : ""}\nGerado em ${geradoEm}`;
       const fmtVal = (v) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? formatarData(v) : "Sem validade");
       const corNivel = (nivel) => ({ expired: "#B3141A", alert: "#E31E24", warning: "#E8A317", none: "#6B7C93" }[nivel] || "#1F9D55");
       const mesmoCodigo = item.barcode ? (items || []).filter((x) => x.barcode === item.barcode).map(verSimples) : [];
@@ -1409,7 +1418,7 @@ function AppInner() {
         corTextoStatus: st.level === "warning" ? "#2A1D00" : "#FFFFFF",
         destaque: { rotulo: "Validade", valor: fmtVal(temVal ? item.validade : null), sub: diasTxt ? diasTxt.charAt(0).toUpperCase() + diasTxt.slice(1) : "" },
         tiles, lotes: lotes.length > 1 ? lotes : [], maisLotes: Math.max(0, todos.length - mostrados.length),
-        codigo: interno ? "" : item.barcode,
+        codigo: interno ? "" : codigoVisivel(item.barcode),
         loja: lojaDados ? {
           codigo: lojaDados.numero_loja != null ? String(lojaDados.numero_loja) : "",
           endereco: [[lojaDados.rua, lojaDados.numero].filter(Boolean).join(", "), lojaDados.complemento, lojaDados.bairro, [lojaDados.cidade, lojaDados.estado].filter(Boolean).join(" - ")].filter(Boolean).join(" · "),

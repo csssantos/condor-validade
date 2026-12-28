@@ -29,4 +29,8 @@ if (!chave(tApp) || chave(tApp) !== chave(tBot)) ruim("MODO_SIMPLES do bot difer
 else if (!/DIAS_MAX_SIMPLES = 10;/.test(tApp) || !/DIAS_MAX_SIMPLES = 10;/.test(tBot) || !/hoje_br\(\) \+ 10/.test(ler("supabase-modo-simples.sql"))) ruim("DIAS_MAX_SIMPLES difere entre app, bot e supabase-modo-simples.sql");
 else if (!per(tApp) || per(tApp) !== per(tBot)) ruim("SETORES_PERECIVEIS do bot difere do app");
 else console.log(`ok: modo simples igual no app e no bot (${chave(tApp)})`);
+// 4) regra da etiqueta de balança igual no app e no bot
+const etq = (t) => /const codigoDaEtiqueta = \(codigo(?:: string)?\) => (.*);/.exec(t)?.[1];
+if (!etq(ler("src/lib/utilidades.js")) || etq(ler("src/lib/utilidades.js")) !== etq(tBot)) ruim("codigoDaEtiqueta do bot difere do app");
+else console.log("ok: etiqueta de balança igual no app e no bot");
 process.exit(falhas ? 1 : 0);

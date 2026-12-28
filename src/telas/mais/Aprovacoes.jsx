@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "../../supabaseClient";
 import { Loader2, Package, ChevronRight, ImagePlus, ImageOff, Check, X } from "lucide-react";
 import { BLUE, MODO_SIMPLES, RED, RED_SOFT, SETORES, SETOR_FOLHA, SUBSETORES_PADRAO } from "../../lib/constantes";
-import { compressImage } from "../../lib/utilidades";
+import { codigoVisivel, compressImage } from "../../lib/utilidades";
 import { MOLA_SUAVE, MaisBloco } from "./MaisUI";
 
 // ---------------- Aprovação de produto novo (lançado pelo Telegram) ----------------
@@ -112,7 +112,7 @@ function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) 
             </div>
             <div className="min-w-0 flex-1">
               <p style={{ color: T.text }} className="text-[0.8438rem] font-bold leading-tight break-words">{a.nome}</p>
-              <p style={{ color: T.subtext }} className="text-[0.7188rem] mt-0.5">{MODO_SIMPLES ? SETOR_FOLHA : a.setor} · {a.barcode}</p>
+              <p style={{ color: T.subtext }} className="text-[0.7188rem] mt-0.5">{MODO_SIMPLES ? SETOR_FOLHA : a.setor} · {codigoVisivel(a.barcode)}</p>
               <p style={{ color: T.subtext }} className="text-[0.7188rem]">Validade {fmt(a.validade)}{MODO_SIMPLES ? "" : a.sem_lote || !a.lote ? " · sem lote" : ` · lote ${a.lote}`} · {a.quantidade} un · por {a.solicitante}</p>
               {a.status !== "pendente" && (
                 <p style={{ color: a.status === "aprovado" ? "#1F7A4D" : RED }} className="text-[0.7188rem] font-bold mt-1">{a.status === "aprovado" ? "Aprovado" : "Recusado"} por {a.decidido_por}{a.status === "recusado" && a.motivo ? ` · ${a.motivo}` : ""}</p>

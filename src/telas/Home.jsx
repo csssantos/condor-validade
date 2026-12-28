@@ -13,7 +13,7 @@ import { CartaoGrade, LinhaProduto } from "../componentes/ui";
 import { BLUE, BLUE_DARK, BLUE_SOFT, LOGO_SRC, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, agruparItensPorProduto, ehPerecivel } from "../lib/constantes";
 import { formatarData, formatarMoeda, getStatus, statusStyles, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
-import { calcularPrioridade, sanitizarTexto } from "../lib/utilidades";
+import { calcularPrioridade, codigoVisivel, sanitizarTexto } from "../lib/utilidades";
 
 // ============ Home ============
 // Item 33: busca "inteligente" — entende algumas expressões em linguagem natural, além de nome/código
@@ -50,7 +50,7 @@ function TabelaProdutos({ T, itens, onOpenDetail, limite = 60, mostrarSetor = tr
     { key: "nome", label: "Produto", render: (i) => (
       <div className="flex items-center gap-3 min-w-0">
         <Thumb foto={i.foto} size={36} />
-        <div className="min-w-0"><p className="font-semibold truncate max-w-[22rem]">{i.nome}</p>{i.barcode && <p style={{ color: T.subtext }} className="text-[0.6562rem] font-mono">{i.barcode}</p>}</div>
+        <div className="min-w-0"><p className="font-semibold truncate max-w-[22rem]">{i.nome}</p>{i.barcode && <p style={{ color: T.subtext }} className="text-[0.6562rem] font-mono">{codigoVisivel(i.barcode)}</p>}</div>
       </div>) },
     ...(mostrarSetor ? [{ key: "setor", label: "Setor", render: (i) => <span style={{ color: T.subtext }}>{i.setor}</span> }] : []),
     { key: "validade", label: "Validade", render: (i) => <span className="tabular-nums">{formatarData(i.validade)}</span> },

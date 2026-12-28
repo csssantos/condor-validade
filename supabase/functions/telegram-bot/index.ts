@@ -65,6 +65,9 @@ function eanOk(c: string) {
   return (10 - (s % 10)) % 10 === chk;
 }
 
+// Etiqueta de balança: "2" + 5 números do produto (sem o zero da frente). IGUAL a codigoDaEtiqueta de src/lib/utilidades.js
+const codigoDaEtiqueta = (codigo: string) => (/^2\d{12}$/.test(codigo || "") ? codigo.slice(1, 6).replace(/^0/, "") : "");
+
 // ---------- Produto novo: nome e imagem da internet (Open Food Facts, base pública; só o código de barras é enviado) ----------
 const hostOk = (u: string) => { try { const x = new URL(u); return x.protocol === "https:" && (x.hostname === "openfoodfacts.org" || x.hostname.endsWith(".openfoodfacts.org")); } catch { return false; } };
 async function baixarImagem(url: string): Promise<string | null> {
@@ -354,7 +357,7 @@ async function proximoPasso(ctx: Ctx, chat: number, s: { id: string }, d: Dados,
   await salvar(s.id, "aguardando_confirmacao", d);
   const { data: loja } = await sb.from("lojas").select("numero_loja").eq("id", ctx.loja_id).maybeSingle();
   const novoTxt = d.novo ? `\n🆕 Produto novo: vai para aprovação de um encarregado\nSetor: ${MODO_SIMPLES ? "OPLS" : d.novo.setor}\nImagem: ${d.novo.fotoUsuario ? "foto enviada por você" : d.novo.foto ? "da internet (confirmada por você)" : "sem imagem"}` : "";
-  const resumo = `${pre}Confira os dados:\n\nProduto: ${d.nome}\nCódigo: ${d.barcode}\nValidade: ${fmtData(d.validade)}${MODO_SIMPLES && diasAte(d.validade) < 0 ? ` (VENCIDO há ${-diasAte(d.validade)} dia${diasAte(d.validade) === -1 ? "" : "s"}${diasAte(d.validade) < -30 ? ": confira o ano" : ""})` : ""}\n${d.porPeso || MODO_SIMPLES ? "" : `Lote: ${d.lote ?? "sem lote"}\n`}Quantidade: ${num(d.quantidade)} ${d.porPeso ? "kg" : "unidades"}\n${d.novo || d.porPeso || d.semExtras ? "" : (d.tam ? `Embalagem: ${d.tam} ${d.uni ?? "G"}\n` : "")}${d.novo || d.porPeso || d.semExtras ? "" : d.precoOk ? `Preço: ${d.preco != null ? brl(d.preco) : "não informado"}\n` : ""}${d.trocaOk ? `Troca: ${TXT_TROCA[d.troca ?? "nao_sei"]}\n` : ""}${d.sub ? `Subcategoria: ${d.sub}\n` : ""}Loja: ${loja?.numero_loja ?? "—"}${novoTxt}\n\n${d.novo ? "Confirma o envio para aprovação?" : "Confirma o lançamento?"}`;
+  const resumo = `${pre}Confira os dados:\n\nProduto: ${d.nome}\nCódigo: ${String(d.barcode).replace(/^bal:/, "")}\nValidade: ${fmtData(d.validade)}${MODO_SIMPLES && diasAte(d.validade) < 0 ? ` (VENCIDO há ${-diasAte(d.validade)} dia${diasAte(d.validade) === -1 ? "" : "s"}${diasAte(d.validade) < -30 ? ": confira o ano" : ""})` : ""}\n${d.porPeso || MODO_SIMPLES ? "" : `Lote: ${d.lote ?? "sem lote"}\n`}Quantidade: ${num(d.quantidade)} ${d.porPeso ? "kg" : "unidades"}\n${d.novo || d.porPeso || d.semExtras ? "" : (d.tam ? `Embalagem: ${d.tam} ${d.uni ?? "G"}\n` : "")}${d.novo || d.porPeso || d.semExtras ? "" : d.precoOk ? `Preço: ${d.preco != null ? brl(d.preco) : "não informado"}\n` : ""}${d.trocaOk ? `Troca: ${TXT_TROCA[d.troca ?? "nao_sei"]}\n` : ""}${d.sub ? `Subcategoria: ${d.sub}\n` : ""}Loja: ${loja?.numero_loja ?? "—"}${novoTxt}\n\n${d.novo ? "Confirma o envio para aprovação?" : "Confirma o lançamento?"}`;
   return falar(chat, resumo, [[{ t: "✅ Confirmar", d: `ok:${s.id}` }, { t: "❌ Cancelar", d: `no:${s.id}` }], [{ t: "✏️ Corrigir", d: `fx:${s.id}` }]], "conferir");
 }
 
@@ -379,7 +382,8 @@ async function escolherProduto(ctx: Ctx, chat: number, s: { id: string }, d: Dad
 async function porBarcode(ctx: Ctx, chat: number, s: { id: string }, d: Dados, bc: string) {
   descartarNovo(d);
   const cat = await carregarCatalogo(ctx);
-  const e = cat[bc];
+  const etiq = eanOk(bc) ? codigoDaEtiqueta(bc) : "";
+  const e = cat[bc] ?? (etiq ? cat["bal:" + etiq] ?? cat[Object.keys(cat).find((k) => codigoDaEtiqueta(k) === etiq) ?? ""] : undefined); // etiqueta de balança: o preço muda, o produto é o mesmo
   if (e) { d.barcode = e.barcode; d.nome = e.nome; d.porPeso = e.por_peso; delete d.opcoes; delete d.lote; delete d.semLote; return proximoPasso(ctx, chat, s, d); }
   delete d.barcode; delete d.nome;
   if (ctx.tipo === "promotor") {
@@ -390,6 +394,7 @@ async function porBarcode(ctx: Ctx, chat: number, s: { id: string }, d: Dados, b
       ? `Esse produto existe na loja, mas não é de uma das suas marcas (${textoMarcas(ctx)}). Confira o número.`
       : "Esse produto ainda não está cadastrado no app desta loja. Promotor não cadastra produto novo: peça ao encarregado ou a um funcionário da loja para cadastrar e depois mande o código de novo.", undefined, "atencao");
   }
+  if (etiq) { await salvar(s.id, "aguardando_info", d); return falar(chat, `Etiqueta de balança (código ${etiq}) ainda não cadastrada nesta loja. Lance esse produto uma vez pelo app; depois eu reconheço qualquer etiqueta dele.`, undefined, "atencao"); }
   if (!eanOk(bc)) { await salvar(s.id, "aguardando_info", d); return falar(chat, "Esse código de barras não é válido: aceito EAN-8 (8 dígitos), UPC-A (12) ou EAN-13 (13), e o último dígito é o de verificação. Confira o número e envie de novo.", undefined, "atencao"); }
   // produto novo: busca nome e imagem na internet e pede a confirmação do funcionário
   const { data: lim } = await sb.rpc("rl_servico", { p_chave: String(chat), p_bucket: "tg_web", p_max: 6 });

@@ -2,7 +2,7 @@
 import { buscarTudo } from "../src/lib/dados";
 import { campanhaValida, normalizarCampanha, eanValido, limiteSomaLote, textoLote } from "../src/lib/produto";
 import { diasRestantes, getStatus, sugestaoDesconto } from "../src/lib/formatos";
-import { parseCodigoBalanca, celulaCSV, celulaPlanilha } from "../src/lib/utilidades";
+import { codigoVisivel, parseCodigoBalanca, celulaCSV, celulaPlanilha } from "../src/lib/utilidades";
 import { textoFaixaOffline, textoFaixaPendente, contarFilaRonda, CHAVE_FILA_RONDA, contarFilaDaPessoa, filaEnviando, erroDeRede, definirUsuarioFila, enfileirar, lerFila, gravarFila, processarFila, limparFilaOrfa } from "../src/lib/fila";
 import { etapasDoTutorial } from "../src/componentes/TutorialBipi";
 import { MODO_SIMPLES } from "../src/lib/constantes";
@@ -72,7 +72,8 @@ igual("data impossível", brParaISO("31/02/2026"), "");
 igual("máscara", mascaraData("15122026"), "15/12/2026");
 igual("máscara parcial", mascaraData("151"), "15/1");
 // balança
-igual("balança peso", parseCodigoBalanca("2000123012345", { prefixos: ["20"], tipoValor: "peso" }), { ehBalanca: true, codigoBase: "00123", pesoKg: 1.234, precoEmbutido: null });
+igual("balança peso", parseCodigoBalanca("2040640012345", { prefixos: ["20"], tipoValor: "peso" }), { ehBalanca: true, codigoBase: "4064", pesoKg: 1.234, precoEmbutido: null });
+igual("balança: etiqueta do bacon (foto do dono)", [parseCodigoBalanca("2572260011051").codigoBase, parseCodigoBalanca("2572260011051").precoEmbutido, codigoVisivel("bal:57226"), eanValido("2572260011051")], ["57226", 11.05, "57226", true]);
 igual("balança prefixo errado", parseCodigoBalanca("7891000315507", { prefixos: ["20"], tipoValor: "peso" }), null);
 // planilha/CSV não executa fórmula
 igual("csv fórmula", celulaCSV("=HYPERLINK(1)"), "'=HYPERLINK(1)");

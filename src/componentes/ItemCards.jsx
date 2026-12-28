@@ -6,6 +6,7 @@ import { EstadoVazioNovo } from "./ui";
 import { BIPI_SEM_FOTO, BLUE, BLUE_DARK, BLUE_SOFT, RED_DARK, RED_SOFT, gerarCodigoLocalizacao, semFotoUtil } from "../lib/constantes";
 import { formatarData, formatarMoeda, statusStyles, sugestaoDesconto, useValoresVisiveis } from "../lib/formatos";
 import { useDesktop } from "../lib/tela";
+import { codigoVisivel } from "../lib/utilidades";
 
 function FichaFiltro({ children, onRemove }) {
   return (
@@ -78,7 +79,7 @@ function ItemCard({ T, item, onOpenDetail }) {
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
             <span style={{ color: T.subtext }} className="inline-flex items-center gap-1 text-[0.75rem]"><MapPin size={11} /> {item.setor}</span>
             <span style={{ color: T.subtext }} className="text-[0.75rem]">•</span>
-            <span style={{ color: T.subtext }} className="inline-flex items-center gap-1 text-[0.75rem] font-mono"><Barcode size={11} /> {item.barcode}</span>
+            <span style={{ color: T.subtext }} className="inline-flex items-center gap-1 text-[0.75rem] font-mono"><Barcode size={11} /> {codigoVisivel(item.barcode)}</span>
           </div>
           <div className="flex items-center gap-2 mt-2 flex-wrap">
             <span style={{ background: s.bg, color: s.fg }} className="text-[0.6875rem] font-bold px-2 py-1 rounded-md tracking-wide">{item.status.label}</span>
@@ -124,7 +125,7 @@ function ItemCardAgrupado({ T, base, lotes, totalQuantidade, piorStatus, onOpenD
             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               <span style={{ color: T.subtext }} className="inline-flex items-center gap-1 text-[0.75rem]"><MapPin size={11} /> {base.setor}</span>
               <span style={{ color: T.subtext }} className="text-[0.75rem]">•</span>
-              <span style={{ color: T.subtext }} className="inline-flex items-center gap-1 text-[0.75rem] font-mono"><Barcode size={11} /> {base.barcode}</span>
+              <span style={{ color: T.subtext }} className="inline-flex items-center gap-1 text-[0.75rem] font-mono"><Barcode size={11} /> {codigoVisivel(base.barcode)}</span>
             </div>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <span style={{ background: s.bg, color: s.fg }} className="text-[0.6875rem] font-bold px-2 py-1 rounded-md tracking-wide">{piorStatus.label}</span>

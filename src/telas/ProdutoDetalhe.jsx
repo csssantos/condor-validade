@@ -8,7 +8,7 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, MOTIVOS_BAIXA, MOTIVOS_EXCLUS
 import { trocarPorBipi } from "../componentes/ItemCards";
 import { supaFetchAlteracoesValidade } from "../lib/dados";
 import { descontoSugerido, formatarData, formatarDataHoraExtenso, formatarMoeda, getStatus, statusStyles, useValoresVisiveis } from "../lib/formatos";
-import { clampNumero } from "../lib/utilidades";
+import { clampNumero, codigoVisivel } from "../lib/utilidades";
 import { campanhaValida, normalizarCampanha } from "../lib/produto";
 import { useTelaLarga } from "../lib/tela";
 import { InfoTile } from "./Analises";
@@ -307,7 +307,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
             </div>
             <div className="col-span-2 pt-2.5 border-t" style={{ borderColor: T.border }}>
               <p style={{ color: T.subtext }} className="text-[0.6875rem] font-bold uppercase tracking-wide mb-0.5 flex items-center gap-1"><Barcode size={11} /> Código do produto</p>
-              <p style={{ color: T.text }} className="text-[0.8125rem] font-mono font-semibold tracking-wide">{item.barcode}</p>
+              <p style={{ color: T.text }} className="text-[0.8125rem] font-mono font-semibold tracking-wide">{codigoVisivel(item.barcode)}</p>
             </div>
           </div>
 
@@ -412,7 +412,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
           <h2 className="relative font-extrabold text-[1.625rem] leading-tight text-center mt-7">{item.nome}</h2>
           <p className="relative text-sm font-semibold mt-1.5 opacity-85 text-center">{item.tamanho ? `${item.tamanho}${item.unidadeMedida || ""}` : ""}</p>
           <div className="relative mt-auto w-full rounded-2xl px-4 py-3.5 flex items-center justify-center gap-2" style={{ background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.22)" }}>
-            <Barcode size={16} className="opacity-80" /><span className="font-mono text-[0.9375rem] font-semibold tracking-wider">{item.barcode}</span>
+            <Barcode size={16} className="opacity-80" /><span className="font-mono text-[0.9375rem] font-semibold tracking-wider">{codigoVisivel(item.barcode)}</span>
           </div>
         </div>
 

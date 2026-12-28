@@ -10,7 +10,7 @@ import { BarraRank, CartaoNovo, EstadoVazioNovo, FaixaChips, PilulasPalco, Valor
 import { BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao } from "../lib/constantes";
 import { abreviarNumero, formatarData, formatarDataExtenso, formatarDataHora, formatarDataHoraExtenso, formatarMoeda, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
-import { calcularPrioridade, downloadCSV, downloadPlanilha } from "../lib/utilidades";
+import { calcularPrioridade, codigoVisivel, downloadCSV, downloadPlanilha } from "../lib/utilidades";
 import { PrioridadeMobile } from "./RedeTorre";
 import { isSameDay } from "./Setores";
 
@@ -67,7 +67,7 @@ function HistoricoDashboard({ T, filtrado, periodo, setPeriodo, valorPerdido, va
     value: Math.round(filtrado.filter((h) => new Date(h.dataBaixa).toDateString() === d.toDateString()).reduce((a, h) => a + (MODO_SIMPLES ? 1 : (Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0)), 0)) }));
   const vencidas = filtrado.filter((h) => h.vencidoAntes).length;
   const cols = [
-    { key: "nome", label: "Produto", render: (h) => <div><p className="font-semibold truncate max-w-[22rem]">{h.nome}</p>{h.barcode && <p style={{ color: T.subtext }} className="text-[0.6562rem] font-mono">{h.barcode}</p>}</div> },
+    { key: "nome", label: "Produto", render: (h) => <div><p className="font-semibold truncate max-w-[22rem]">{h.nome}</p>{h.barcode && <p style={{ color: T.subtext }} className="text-[0.6562rem] font-mono">{codigoVisivel(h.barcode)}</p>}</div> },
     { key: "setor", label: "Setor", render: (h) => <span style={{ color: T.subtext }}>{h.setor}</span> },
     { key: "data", label: "Baixa", render: (h) => <span className="text-xs tabular-nums">{formatarDataHora(h.dataBaixa)}</span> },
     { key: "motivo", label: "Ação", render: (h) => <DashBadge bg={h.vencidoAntes ? RED_SOFT : BLUE_SOFT} color={h.vencidoAntes ? RED_DARK : BLUE_DARK}>{h.motivo}</DashBadge> },

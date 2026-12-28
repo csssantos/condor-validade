@@ -9,7 +9,7 @@ import { diasRestantes, formatarData } from "../lib/formatos";
 import { guardaVoltar } from "../lib/gestos";
 import { buscarProdutoPorCodigo } from "../lib/notificacoes";
 import { alertasSimples, alternarAlerta, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, lerAlertaPreferido } from "../lib/simples";
-import { compressImage, formatarNomeProfissional, sanitizarTexto } from "../lib/utilidades";
+import { codigoVisivel, compressImage, formatarNomeProfissional, sanitizarTexto } from "../lib/utilidades";
 
 function LancamentoSimples({ T, product, barcode, conhecido, editing, items, setorDaPessoa, onBipar, onCancel, onSave }) {
   const [nome, setNome] = useState(product.nome || "");
@@ -103,7 +103,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
         <div className="flex gap-3.5">
           <Thumb foto={foto} size={92} rounded="rounded-[20px]" />
           <div className="min-w-0 flex-1 flex flex-col justify-center gap-2">
-            <p style={{ color: T.subtext }} className="text-[0.8125rem] font-mono font-semibold flex items-center gap-1.5 break-all"><Barcode size={14} className="shrink-0" /> {barcode}</p>
+            <p style={{ color: T.subtext }} className="text-[0.8125rem] font-mono font-semibold flex items-center gap-1.5 break-all"><Barcode size={14} className="shrink-0" /> {codigoVisivel(barcode)}</p>
             <div className="flex gap-2">
               <button type="button" onClick={() => cameraRef.current?.click()} disabled={carregandoFoto} style={{ background: BLUE_SOFT, color: BLUE_DARK }} className="flex-1 min-h-[2.75rem] rounded-xl text-[0.8125rem] font-bold flex items-center justify-center gap-1.5 active:scale-[.97] transition-transform">
                 {carregandoFoto ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {foto ? "Trocar foto" : "Tirar foto"}
