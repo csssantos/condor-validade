@@ -1,6 +1,6 @@
--- QUILO OU UNIDADE + ATÉ 15 DIAS (2026-12-28, pedidos do dono). Rodar DEPOIS de supabase-modo-simples.sql e ANTES de publicar bot e app.
+-- QUILO OU UNIDADE + ATÉ 30 DIAS (2026-12-28, pedidos do dono). Rodar DEPOIS de supabase-modo-simples.sql e ANTES de publicar bot e app.
 --   1) produtos.quantidade passa a aceitar decimal (1,250 kg); unidade continua só número inteiro;
---   2) no modo simples dá para lançar o que vence em até 15 dias (antes 10) ou já venceu;
+--   2) no modo simples dá para lançar o que vence em até 30 dias (antes 10) ou já venceu;
 --   3) Telegram: no modo simples p_unidade = 'KG' sem p_tamanho quer dizer "a quantidade é em quilos".
 -- Pode rodar de novo. Se parar com erro, NADA foi alterado (transação). Se reaplicar SQL antigo de lancar_validade ou _produtos_regras, rode este de novo.
 begin;
@@ -14,7 +14,7 @@ end $a$;
 
 create or replace function public._simples_data(p date) returns void language plpgsql stable set search_path = public as $$
 begin
-  if p > public.hoje_br() + 15 then raise exception 'validade_longe'; end if;
+  if p > public.hoje_br() + 30 then raise exception 'validade_longe'; end if;
   if p < public.hoje_br() - 365 then raise exception 'validade_invalida'; end if;
 end $$;
 

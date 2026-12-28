@@ -211,11 +211,11 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   igual("simples: completo salva sem aviso", [av({}).ok, av({}).aviso], [true, ""]);
   igual("simples: falta nome/validade", [av({ nome: " " }).ok, av({ validade: "" }).ok], [false, false]);
   igual("simples: quantidade ruim", ["", "0", "1.5", "-2", "100000", "abc"].map((q) => av({ quantidade: q }).ok), Array(6).fill(false));
-  igual("simples: vencido, hoje e até 15 dias lançam; 16 não", [-30, -1, 0, 2, 15, 16].map((d) => av({ validade: isoDaqui(d) }).ok), [true, true, true, true, true, false]);
+  igual("simples: vencido, hoje e até 30 dias lançam; 31 não", [-30, -1, 0, 2, 30, 31].map((d) => av({ validade: isoDaqui(d) }).ok), [true, true, true, true, true, false]);
   igual("simples: vencido e 2 dias avisam sem travar", [!!av({ validade: isoDaqui(-1) }).aviso, !!av({ validade: isoDaqui(2) }).aviso, !!av({ validade: isoDaqui(3) }).aviso], [true, true, false]);
   igual("simples: ano digitado errado", [av({ validade: "0026-12-30" }).ok, av({ validade: "9999-01-01" }).ok], [false, false]);
   igual("simples: editar sem mudar a validade longa passa", av({ validade: isoDaqui(40), validadeAnterior: isoDaqui(40) }).ok, true);
-  igual("simples: última data = hoje + 15 (vira o mês e o ano)", ultimaDataSimples(new Date(2026, 11, 28)), "2027-01-12");
+  igual("simples: última data = hoje + 30 (vira o mês e o ano)", ultimaDataSimples(new Date(2026, 11, 28)), "2027-01-27");
   igual("simples: alertas cabem antes do vencimento", [alertasSimples(isoDaqui(10)), alertasSimples(isoDaqui(4)).padrao, alertasSimples(isoDaqui(1)).padrao, alertasSimples(isoDaqui(-3)).padrao], [{ opcoes: [8, 7, 6, 5, 4, 3, 2, 1], padrao: [5, 2, 1] }, [2, 1], [1], [1]]);
   const cat = { barcode: "1", nome: "A", setor: "Padaria", foto: "f", precoUnitario: 9, tamanho: "5" };
   igual("simples: lote com foto/nome antigos não mexe no catálogo", catalogoSimples({ atual: cat, antes: { nome: "VELHO", foto: null }, depois: { nome: "VELHO", foto: null, setor: "X" }, chave: "1" }), null);

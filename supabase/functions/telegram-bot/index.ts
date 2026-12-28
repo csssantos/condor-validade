@@ -25,7 +25,7 @@ const num = (n: number) => String(n).replace(".", ",");
 // subcategoria) e produto novo só vai para setor perecível. Tem que ficar IGUAL ao MODO_SIMPLES de src/lib/constantes.js (npm test confere).
 const MODO_SIMPLES = true;
 const SETORES_PERECIVEIS = ["Hortifruti", "Açougue", "Padaria", "Frios e Laticínios", "Congelados"];
-const DIAS_MAX_SIMPLES = 15; // só lança o que vence em até 15 dias (ou já venceu)
+const DIAS_MAX_SIMPLES = 30; // só lança o que vence em até 30 dias (ou já venceu)
 const setorSugerido = (nome: string): string | null => { const s = adivinharSetor(nome); return MODO_SIMPLES && (!s || !SETORES_PERECIVEIS.includes(s)) ? "Frios e Laticínios" : s; }; // modo simples não pergunta setor
 const SETORES = ["Hortifruti", "Açougue", "Padaria", "Frios e Laticínios", "Mercearia", "Bebidas", "Congelados", "Limpeza", "Higiene e Perfumaria", "Bazar"];
 
@@ -812,7 +812,7 @@ async function vincular(chat: number, texto: string) {
   return falar(chat, `✅ Pronto, ${String(data?.nome || "").split(" ")[0]}! Seu Telegram está vinculado.\n\nAgora é só me mandar o código de barras ou o nome do produto.`, undefined, "vinculado");
 }
 
-const AJUDA = "Como usar:\n\n🔢 Mande o código de barras ou o nome do produto\n" + (MODO_SIMPLES ? "" : "🏷️ Eu pergunto o lote (impresso na embalagem, perto da validade). Sem lote não lanço\n") + (MODO_SIMPLES ? "📅 Só lanço o que vence em até 15 dias ou o que já venceu\n" : "⚠️ Produto que vence em até 2 dias não é lançado: leve ao gerente para pedir preço direto\n") + "🔢 O código de barras precisa ser válido (EAN-8, UPC-A ou EAN-13)\n💬 Ou escreva tudo de uma vez: “7891234567890 validade 20/11/2026 quantidade 8”\n🆕 Produto que não está no app? Mande o código de barras: eu busco a imagem na internet (se não achar, peço uma foto legível sua), você confirma e o produto vai para aprovação de um encarregado\n✅ Só lanço depois do seu “sim”\n\n/voltar – desfaz a última resposta para corrigir\n/cancelar – cancela o lançamento atual (peço confirmação)\n⏱️ Cada resposta tem 5 minutos; passou disso, cancelo o lançamento\n/sair – desvincula este Telegram";
+const AJUDA = "Como usar:\n\n🔢 Mande o código de barras ou o nome do produto\n" + (MODO_SIMPLES ? "" : "🏷️ Eu pergunto o lote (impresso na embalagem, perto da validade). Sem lote não lanço\n") + (MODO_SIMPLES ? "📅 Só lanço o que vence em até 30 dias ou o que já venceu\n" : "⚠️ Produto que vence em até 2 dias não é lançado: leve ao gerente para pedir preço direto\n") + "🔢 O código de barras precisa ser válido (EAN-8, UPC-A ou EAN-13)\n💬 Ou escreva tudo de uma vez: “7891234567890 validade 20/11/2026 quantidade 8”\n🆕 Produto que não está no app? Mande o código de barras: eu busco a imagem na internet (se não achar, peço uma foto legível sua), você confirma e o produto vai para aprovação de um encarregado\n✅ Só lanço depois do seu “sim”\n\n/voltar – desfaz a última resposta para corrigir\n/cancelar – cancela o lançamento atual (peço confirmação)\n⏱️ Cada resposta tem 5 minutos; passou disso, cancelo o lançamento\n/sair – desvincula este Telegram";
 
 // ---------- Entrada ----------
 async function processar(up: Record<string, any>) {

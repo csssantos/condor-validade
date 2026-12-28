@@ -12,7 +12,7 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED_DARK, RED_SOFT } from "../lib/constante
 const NOVIDADES = [
   { id: "2026-12-28-quilo", data: "28/12/2026", itens: [
     { tipo: "adicionado", ate: 7, texto: "Ao lançar, escolha se a quantidade é em Unidade ou em Quilo (ex.: 1,250 kg). Na folha de registro o peso sai com kg." },
-    { tipo: "melhorado", ate: 7, texto: "Agora dá para lançar o que vence em até 15 dias." },
+    { tipo: "melhorado", ate: 7, texto: "Agora dá para lançar o que vence em até 30 dias." },
     { tipo: "melhorado", ate: 7, texto: "No Telegram, escreva kg depois do número (ex.: 1,5 kg) para lançar por quilo." },
   ] },
   { id: "2026-12-28-coletor", data: "28/12/2026", itens: [
