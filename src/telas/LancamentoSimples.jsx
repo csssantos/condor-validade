@@ -8,7 +8,7 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED, RED_DARK, RED_SOFT, SETOR_PADRAO_SIMPL
 import { diasRestantes, formatarData } from "../lib/formatos";
 import { guardaVoltar } from "../lib/gestos";
 import { buscarProdutoPorCodigo } from "../lib/notificacoes";
-import { alertasSimples, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, ehVencido, gravarAlertaPreferido, lerAlertaPreferido } from "../lib/simples";
+import { alertasSimples, alternarAlerta, avaliarLancamentoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, lerAlertaPreferido } from "../lib/simples";
 import { compressImage, formatarNomeProfissional, sanitizarTexto } from "../lib/utilidades";
 
 function LancamentoSimples({ T, product, barcode, conhecido, editing, items, setorDaPessoa, onBipar, onCancel, onSave }) {
@@ -42,9 +42,11 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { opcoes, padrao } = useMemo(() => alertasSimples(validade), [validade]);
-  const diasEf = (() => { const f = (dias || padrao).filter((d) => opcoes.includes(d)); return f.length ? f : padrao; })().slice().sort((a, b) => b - a);
-  const alternarDia = (n) => { setMexeuAlerta(true); setDias(diasEf.includes(n) ? (diasEf.length > 1 ? diasEf.filter((d) => d !== n) : diasEf) : [...diasEf, n]); }; // sempre fica ao menos um
+  const { opcoes } = useMemo(() => alertasSimples(validade), [validade]);
+  // `dias` guarda a escolha inteira; o que não cabe antes do vencimento só fica de fora deste lançamento (não se perde da preferência)
+  const manterDias = !!editing && !mexeuAlerta && validade === editing.validade && dias.length > 0; // editou outra coisa: os avisos ficam como estavam
+  const diasEf = manterDias ? [...dias].sort((a, b) => b - a) : diasQueCabem(dias, validade);
+  const alternarDia = (n) => { const novo = alternarAlerta(dias, n, validade); if (novo) { setMexeuAlerta(true); setDias(novo); } };
   const semAlerta = !!validade && (ehVencido(validade) || diasRestantes(validade) === 0); // vencido ou vence hoje: não há o que avisar antes
 
   const av = avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior: editing?.validade });
@@ -83,7 +85,7 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
     if (!av.ok || carregandoFoto || salvandoRef.current) return;
     if ((repetido || suspeita) && !confirmarDup) { setConfirmarDup(true); return; }
     salvandoRef.current = true;
-    if (mexeuAlerta && !editing) gravarAlertaPreferido(diasEf);
+    if (mexeuAlerta && !editing && !semAlerta) gravarAlertaPreferido(dias);
     onSave({
       produto: { nome: nome.trim() === (product.nome || "").trim() ? product.nome : formatarNomeProfissional(nome.trim()), foto, setor: product.setor || setorDaPessoa || SETOR_PADRAO_SIMPLES, subsetor: product.subsetor || null },
       dados: { validade, quantidade: Number(quantidade), diasAlerta: diasEf[0], diasAlertaExtras: diasEf.slice(1) },
@@ -137,11 +139,11 @@ function LancamentoSimples({ T, product, barcode, conhecido, editing, items, set
             <span className={`${rotulo} flex items-center gap-1.5`}><Bell size={15} color={T.subtext} className="shrink-0" /> Avisar quantos dias antes</span>
             <div className="grid grid-cols-4 gap-2">
               {DIAS_ALERTA.map((n) => {
-                const cabe = opcoes.includes(n), ativo = cabe && diasEf.includes(n);
+                const cabe = opcoes.includes(n), ativo = diasEf.includes(n);
                 return <button key={n} type="button" disabled={!cabe} aria-pressed={ativo} aria-label={`${n} dia${n === 1 ? "" : "s"} antes`} onClick={() => alternarDia(n)} style={ativo ? { background: BLUE, color: "#fff" } : { background: T.chipBg, color: T.text }} className="min-h-[2.75rem] rounded-xl text-sm font-bold disabled:opacity-35 active:scale-[.97] transition-transform">{n} dia{n === 1 ? "" : "s"}</button>;
               })}
             </div>
-            <p style={{ color: T.subtext }} className="text-[0.75rem] mt-2">Pode marcar mais de um. O app lembra a sua escolha no próximo lançamento.</p>
+            <p style={{ color: T.subtext }} className="text-[0.75rem] mt-2">{opcoes.length < DIAS_ALERTA.length ? "Os dias apagados não cabem antes do vencimento." : "Pode marcar mais de um."}{editing ? "" : " O app lembra a sua escolha."}</p>
           </div>
         )}
       </section>

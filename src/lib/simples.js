@@ -20,6 +20,18 @@ function alertasSimples(validade) {
   return { opcoes: cabem(DIAS_ALERTA), padrao: cabem([5, 2, 1]) };
 }
 
+/** Dos dias escolhidos (null = padrão), os que cabem antes do vencimento; se nenhum couber, os padrões que cabem. */
+function diasQueCabem(dias, validade) {
+  const { opcoes, padrao } = alertasSimples(validade), f = (dias?.length ? dias : padrao).filter((n) => opcoes.includes(n));
+  return (f.length ? f : padrao).slice().sort((a, b) => b - a);
+}
+/** Marca/desmarca um dia sobre a escolha INTEIRA. Devolve null se fosse ficar sem nenhum aviso. */
+function alternarAlerta(dias, n, validade) {
+  const todos = [...new Set([...(dias?.length ? dias : alertasSimples("").padrao), ...diasQueCabem(dias, validade)])];
+  const novo = todos.includes(n) ? todos.filter((d) => d !== n) : [...todos, n], { opcoes } = alertasSimples(validade);
+  return novo.some((d) => opcoes.includes(d)) ? novo.sort((a, b) => b - a) : null;
+}
+
 // a última escolha de dias da pessoa vale para os próximos lançamentos (só neste aparelho)
 const CHAVE_ALERTA = "avdc_alerta_dias";
 const limparDias = (v) => (Array.isArray(v) ? DIAS_ALERTA.filter((n) => v.includes(n)) : []);
@@ -77,4 +89,4 @@ function historicoVisivel(lista) {
   return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false, porPeso: false }));
 }
 
-export { alertasSimples, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, ultimaDataSimples, verSimples };
+export { alertasSimples, alternarAlerta, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, DIAS_ALERTA, diasQueCabem, ehVencido, gravarAlertaPreferido, historicoVisivel, lerAlertaPreferido, ultimaDataSimples, verSimples };

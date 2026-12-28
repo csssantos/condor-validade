@@ -6,7 +6,7 @@ import { parseCodigoBalanca, celulaCSV, celulaPlanilha } from "../src/lib/utilid
 import { textoFaixaOffline, textoFaixaPendente, contarFilaRonda, CHAVE_FILA_RONDA, contarFilaDaPessoa, filaEnviando, erroDeRede, definirUsuarioFila, enfileirar, lerFila, gravarFila, processarFila, limparFilaOrfa } from "../src/lib/fila";
 import { etapasDoTutorial } from "../src/componentes/TutorialBipi";
 import { MODO_SIMPLES } from "../src/lib/constantes";
-import { alertasSimples, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
+import { alertasSimples, alternarAlerta, diasQueCabem, avaliarLancamentoSimples, catalogoSimples, codigoNoFim, dataSuspeita, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
 import { linhasDescricao, montarFolhas } from "../src/lib/folhaRegistro";
 import { isoParaBR, brParaISO, mascaraData } from "../src/componentes/CampoData";
 
@@ -195,6 +195,8 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   igual("simples: catálogo muda só no que a pessoa trocou", catalogoSimples({ atual: cat, antes: { nome: "A", foto: "f" }, depois: { nome: "A", foto: "g", setor: "X" }, chave: "1" }), { ...cat, foto: "g", soSeNovo: false });
   igual("simples: produto desconhecido nunca sobrescreve o servidor", catalogoSimples({ atual: undefined, antes: { nome: "" }, depois: { nome: "B", setor: "Padaria" }, chave: "2" }).soSeNovo, true);
   igual("simples: código bipado dentro do campo", [codigoNoFim("17891000315507"), codigoNoFim("IOGURTE 7891000315507"), codigoNoFim("12345"), codigoNoFim("LEITE 1L")], [{ codigo: "7891000315507", resto: "1" }, { codigo: "7891000315507", resto: "IOGURTE " }, null, null]);
+  igual("alerta: escolha longa não se perde num produto curto", [diasQueCabem([8, 5, 2], isoDaqui(3)), alternarAlerta([8, 5, 2], 1, isoDaqui(3)), diasQueCabem([8, 7], isoDaqui(4)), diasQueCabem([8, 7, 6, 5], isoDaqui(10))], [[2], [8, 5, 2, 1], [2, 1], [8, 7, 6, 5]]);
+  igual("alerta: sempre fica um aviso que cabe", [alternarAlerta([8, 2], 2, isoDaqui(3)), alternarAlerta(null, 5, isoDaqui(10))], [null, [2, 1]]);
   igual("simples: ano errado pede confirmação", [-31, -30, 0, 5].map((d) => dataSuspeita(isoDaqui(d))), [true, false, false, false]);
   igual("folha: texto largo é cortado, emoji sai", [linhasDescricao("W".repeat(90)).linhas[1].endsWith("..."), linhasDescricao("LEITE 🥛 1L").linhas], [true, ["LEITE 1L"]]);
   igual("folha: hoje é a vencer, ontem é vencido", [ehVencido(isoDaqui(0)), ehVencido(isoDaqui(-1))], [false, true]);
