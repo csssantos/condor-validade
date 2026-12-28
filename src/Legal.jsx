@@ -717,7 +717,7 @@ export function PaginaPedidosLGPD({ T, showToast }) {
     const minha = ++seq.current;
     const { data, error } = await supabase.rpc("listar_solicitacoes_lgpd");
     if (minha !== seq.current) return; // chegou depois de uma busca mais nova
-    if (error) { setErro(/listar_solicitacoes_lgpd|function|schema cache/i.test(error.message || "") ? "Falta rodar o SQL supabase-lgpd-respostas.sql no Supabase." : "Não foi possível carregar os pedidos agora."); setLista([]); return; }
+    if (error) { setErro(/could not find the function|schema cache/i.test(error.message || "") ? "Falta rodar o SQL supabase-lgpd-respostas.sql no Supabase." : "Não foi possível carregar os pedidos agora."); setLista([]); return; }
     setErro(""); setLista(data || []);
   }
   useEffect(() => {
@@ -743,7 +743,7 @@ export function PaginaPedidosLGPD({ T, showToast }) {
     setSalvando(false);
     if (error) {
       const m = error.message || "";
-      showToast?.(m.includes("pedido_ja_respondido") ? "Esse pedido já foi respondido por outra pessoa." : m.includes("nao_responde_o_proprio") ? "Você não pode responder um pedido seu. Peça a outra pessoa com cargo de Regional ou ao desenvolvedor." : m.includes("resposta_obrigatoria") ? "Escreva a resposta (mínimo de 10 letras)." : m.includes("sem_permissao") ? "Só o desenvolvedor ou o regional respondem pedidos LGPD." : m.includes("limite_excedido") ? "Muitas ações em pouco tempo. Espere um minuto." : "Não foi possível salvar a resposta. Tente de novo.", "erro");
+      showToast?.(m.includes("pedido_ja_respondido") ? "Esse pedido já foi respondido por outra pessoa." : m.includes("nao_responde_o_proprio") ? "Você não pode responder um pedido seu. Peça a outra pessoa com cargo de Regional ou ao desenvolvedor." : m.includes("resposta_obrigatoria") ? "Escreva a resposta (mínimo de 10 letras)." : m.includes("sem_permissao") ? "Só o desenvolvedor ou o regional respondem pedidos LGPD." : m.includes("limite_excedido") ? "Muitas ações em pouco tempo. Espere um minuto." : m.includes("pedido_nao_encontrado") ? "Esse pedido não está mais disponível para você." : "Não foi possível salvar a resposta. Tente de novo.", "erro");
       carregar(); return;
     }
     if (status === "em_analise") { showToast?.("Pedido marcado como em análise. O texto não foi enviado.", "ok"); carregar(); return; }
