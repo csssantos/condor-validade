@@ -7,7 +7,7 @@ import { PalcoPagina } from "../Inicio";
 import { Thumb } from "../componentes/ItemCards";
 import { DashArea, DashBadge, DashCard, DashHBars, DashKpi, DashPageHeader, DashTable, DashTabs } from "../componentes/dash";
 import { BarraRank, CartaoNovo, EstadoVazioNovo, FaixaChips, PilulasPalco, ValorPalco } from "../componentes/ui";
-import { BLUE, BLUE_DARK, BLUE_SOFT, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao } from "../lib/constantes";
+import { BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao } from "../lib/constantes";
 import { abreviarNumero, formatarData, formatarDataExtenso, formatarDataHora, formatarDataHoraExtenso, formatarMoeda, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
 import { calcularPrioridade, downloadCSV, downloadPlanilha } from "../lib/utilidades";
@@ -64,14 +64,15 @@ function HistoricoDashboard({ T, filtrado, periodo, setPeriodo, valorPerdido, va
   const dias = Math.min(periodo, 30);
   const serie = Array.from({ length: dias }, (_, k) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (dias - 1 - k)); return d; });
   const dadosSerie = serie.map((d) => ({ label: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`,
-    value: Math.round(filtrado.filter((h) => new Date(h.dataBaixa).toDateString() === d.toDateString()).reduce((a, h) => a + (Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0), 0)) }));
+    value: Math.round(filtrado.filter((h) => new Date(h.dataBaixa).toDateString() === d.toDateString()).reduce((a, h) => a + (MODO_SIMPLES ? 1 : (Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0)), 0)) }));
+  const vencidas = filtrado.filter((h) => h.vencidoAntes).length;
   const cols = [
     { key: "nome", label: "Produto", render: (h) => <div><p className="font-semibold truncate max-w-[22rem]">{h.nome}</p>{h.barcode && <p style={{ color: T.subtext }} className="text-[0.6562rem] font-mono">{h.barcode}</p>}</div> },
     { key: "setor", label: "Setor", render: (h) => <span style={{ color: T.subtext }}>{h.setor}</span> },
     { key: "data", label: "Baixa", render: (h) => <span className="text-xs tabular-nums">{formatarDataHora(h.dataBaixa)}</span> },
     { key: "motivo", label: "Ação", render: (h) => <DashBadge bg={h.vencidoAntes ? RED_SOFT : BLUE_SOFT} color={h.vencidoAntes ? RED_DARK : BLUE_DARK}>{h.motivo}</DashBadge> },
     { key: "qtd", label: "Qtd", align: "right", render: (h) => <span className="tabular-nums">{h.quantidade || 1}</span> },
-    { key: "valor", label: "Valor", align: "right", render: (h) => <span className="font-semibold tabular-nums">{fmt((Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0))}</span> },
+    ...(MODO_SIMPLES ? [] : [{ key: "valor", label: "Valor", align: "right", render: (h) => <span className="font-semibold tabular-nums">{fmt((Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0))}</span> }]),
     { key: "por", label: "Responsável", render: (h) => <span style={{ color: T.subtext }} className="text-xs">{h.registradoPor || "—"}</span> },
   ];
   const btn = { background: T.card, borderColor: T.border, color: T.text };
@@ -84,15 +85,15 @@ function HistoricoDashboard({ T, filtrado, periodo, setPeriodo, valorPerdido, va
           <button onClick={() => exportarPlanilha("xlsx")} style={btn} className="text-xs font-semibold px-3 py-2 rounded-xl border flex items-center gap-1.5"><FileSpreadsheet size={13} /> Excel</button>
         </>} />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-        <DashKpi T={T} label="Perda por vencimento" value={fmt(valorPerdido)} sub="baixas de produto vencido" Icon={TrendingDown} accent={RED_DARK} />
-        <DashKpi T={T} label="Valor movimentado" value={fmt(valorTotalMovimentado)} sub="todas as baixas" Icon={Boxes} accent={BLUE} />
+        <DashKpi T={T} label="Perda por vencimento" value={MODO_SIMPLES ? vencidas : fmt(valorPerdido)} sub="baixas de produto vencido" Icon={TrendingDown} accent={RED_DARK} />
+        <DashKpi T={T} label={MODO_SIMPLES ? "Unidades baixadas" : "Valor movimentado"} value={MODO_SIMPLES ? filtrado.reduce((a, h) => a + (Number(h.quantidade) || 1), 0) : fmt(valorTotalMovimentado)} sub="todas as baixas" Icon={Boxes} accent={BLUE} />
         <DashKpi T={T} label="Baixas registradas" value={filtrado.length} sub={`nos últimos ${periodo} dias`} Icon={History} accent="#1F9D55" />
         <DashKpi T={T} label="Reincidentes" value={reincidentes.length} sub="produtos com 3+ perdas" Icon={AlertTriangle} accent="#C98A0C" />
       </div>
       <div className="grid grid-cols-3 gap-4 mb-5">
-        <DashCard T={T} title="Valor baixado por dia" subtitle={`Últimos ${dias} dias`} className="col-span-2"><DashArea T={T} data={dadosSerie} color={RED_DARK} gid="hist" /></DashCard>
-        <DashCard T={T} title="Perda por setor" subtitle="% do valor no período">
-          {rankingSetores.length ? <DashHBars T={T} data={rankingSetores.map((r) => ({ label: r.setor, value: r.valor, color: RED, right: `${Math.round(r.pct)}% · ${fmt(r.valor)}` }))} /> : <p style={{ color: T.subtext }} className="text-sm py-8 text-center">Sem baixas.</p>}
+        <DashCard T={T} title={MODO_SIMPLES ? "Baixas por dia" : "Valor baixado por dia"} subtitle={`Últimos ${dias} dias`} className="col-span-2"><DashArea T={T} data={dadosSerie} color={RED_DARK} gid="hist" /></DashCard>
+        <DashCard T={T} title={MODO_SIMPLES ? "Baixas por setor" : "Perda por setor"} subtitle={MODO_SIMPLES ? "no período" : "% do valor no período"}>
+          {rankingSetores.length ? <DashHBars T={T} data={rankingSetores.map((r) => ({ label: r.setor, value: r.valor, color: RED, right: MODO_SIMPLES ? String(r.valor) : `${Math.round(r.pct)}% · ${fmt(r.valor)}` }))} /> : <p style={{ color: T.subtext }} className="text-sm py-8 text-center">Sem baixas.</p>}
         </DashCard>
       </div>
       <div className="grid grid-cols-3 gap-4">
@@ -212,7 +213,7 @@ function HistoricoView({ T, historico, items, usuario }) {
   // Ranking de perdas por setor, em % do valor total perdido no período
   const rankingSetores = useMemo(() => {
     const mapa = {};
-    filtrado.forEach((h) => { mapa[h.setor] = (mapa[h.setor] || 0) + (Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0); });
+    filtrado.forEach((h) => { mapa[h.setor] = (mapa[h.setor] || 0) + (MODO_SIMPLES ? 1 : (Number(h.quantidade) || 1) * (Number(h.precoUnitario) || 0)); });
     const total = Object.values(mapa).reduce((a, b) => a + b, 0) || 1;
     return Object.entries(mapa).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([setor, valor]) => ({ setor, valor, pct: (valor / total) * 100 }));
   }, [filtrado]);
@@ -238,12 +239,13 @@ function HistoricoView({ T, historico, items, usuario }) {
   function exportarCSV() {
     const header = ["Produto", "Setor", "Código", "Lote", "Validade", "Ação", "Quantidade", "PrecoUnitario", "DataBaixa", "Responsável"];
     const rows = filtrado.map((h) => [h.nome, h.setor, h.barcode, textoLote(h), formatarData(h.validade), h.motivo, h.quantidade || 1, (h.precoUnitario || 0).toFixed(2), formatarDataHora(h.dataBaixa), h.registradoPor || ""]);
-    downloadCSV(rows, header, "bipi-historico-baixas.csv");
+    const manter = (l) => (MODO_SIMPLES ? l.filter((_, i) => i !== 3 && i !== 7) : l); // modo simples: sem lote nem preço
+    downloadCSV(rows.map(manter), manter(header), "bipi-historico-baixas.csv");
   }
   function exportarPlanilha(formato) {
     const linhas = filtrado.map((h) => ({
-      Produto: h.nome, Setor: h.setor, Codigo: h.barcode, Lote: textoLote(h), Validade: formatarData(h.validade),
-      Acao: h.motivo, Quantidade: h.quantidade || 1, PrecoUnitario: h.precoUnitario || 0, DataBaixa: formatarDataHora(h.dataBaixa), Responsavel: h.registradoPor || ""
+      Produto: h.nome, Setor: h.setor, Codigo: h.barcode, ...(MODO_SIMPLES ? {} : { Lote: textoLote(h) }), Validade: formatarData(h.validade),
+      Acao: h.motivo, Quantidade: h.quantidade || 1, ...(MODO_SIMPLES ? {} : { PrecoUnitario: h.precoUnitario || 0 }), DataBaixa: formatarDataHora(h.dataBaixa), Responsavel: h.registradoPor || ""
     }));
     downloadPlanilha(linhas, `bipi-historico-baixas.${formato}`, "Historico");
   }
@@ -253,8 +255,8 @@ function HistoricoView({ T, historico, items, usuario }) {
     <HistoricoDashboard T={T} filtrado={filtrado} periodo={periodo} setPeriodo={setPeriodo} valorPerdido={valorPerdido} valorTotalMovimentado={valorTotalMovimentado} rankingSetores={rankingSetores} rankingResponsaveis={rankingResponsaveis} reincidentes={reincidentes} exportarCSV={exportarCSV} exportarPlanilha={exportarPlanilha} />
     <div className="lg:hidden px-4 pt-4 pb-6">
       <PalcoPagina className="mb-4" titulo="Histórico de baixas" subtitulo={`Últimos ${periodo} dias`}>
-        <ValorPalco rotulo="Perda confirmada (vencidos)" valor={formatarMoeda(valorPerdido)} />
-        <PilulasPalco itens={[["Baixas", filtrado.length, "#F5A524"], ["Vencidos", filtrado.filter((h) => h.vencidoAntes).length, "#E31E24"], ["Movimentado", abreviarNumero(valorTotalMovimentado), "#34C77B"]]} />
+        {!MODO_SIMPLES && <ValorPalco rotulo="Perda confirmada (vencidos)" valor={formatarMoeda(valorPerdido)} />}
+        <PilulasPalco itens={[["Baixas", filtrado.length, "#F5A524"], ["Vencidos", filtrado.filter((h) => h.vencidoAntes).length, "#E31E24"], MODO_SIMPLES ? ["Unidades", filtrado.reduce((a, h) => a + (Number(h.quantidade) || 1), 0), "#34C77B"] : ["Movimentado", abreviarNumero(valorTotalMovimentado), "#34C77B"]]} />
       </PalcoPagina>
 
       <div className="flex items-center gap-2 mb-3.5">
@@ -265,7 +267,7 @@ function HistoricoView({ T, historico, items, usuario }) {
         </div>
       </div>
 
-      {rankingSetores.length > 0 && (
+      {!MODO_SIMPLES && rankingSetores.length > 0 && (
         <CartaoNovo T={T} idx={0} titulo="Perdas por setor (% do valor)" Icone={LayoutGrid} cor={RED_DARK}>
           {rankingSetores.map((r, k) => <BarraRank key={r.setor} T={T} pos={k + 1} rotulo={r.setor} pct={r.pct} texto={`${r.pct.toFixed(0)}%`} />)}
         </CartaoNovo>
@@ -293,10 +295,10 @@ function HistoricoView({ T, historico, items, usuario }) {
         </CartaoNovo>
       )}
 
-      <div style={{ background: BLUE_SOFT, color: BLUE_DARK }} className="rounded-[22px] px-4 py-3.5 mb-4 flex items-start gap-2.5">
+      {!MODO_SIMPLES && <div style={{ background: BLUE_SOFT, color: BLUE_DARK }} className="rounded-[22px] px-4 py-3.5 mb-4 flex items-start gap-2.5">
         <Info size={15} className="mt-0.5 shrink-0" />
         <p className="text-[0.7188rem] leading-relaxed">Referência do setor: o vencimento responde por cerca de 38% das perdas em supermercados brasileiros, geralmente entre 1% e 1,5% do faturamento. O relatório completo em PDF para a gerência é gerado na aba <b>Torre</b>.</p>
-      </div>
+      </div>}
 
       <p style={{ color: T.subtext }} className="text-[0.75rem] font-bold uppercase tracking-[.1em] mb-2.5">Baixas registradas · {filtrado.length}</p>
       {filtrado.length === 0 ? (

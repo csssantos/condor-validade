@@ -557,3 +557,15 @@ Retrato do banco no dia: 2 lojas, 5 usuários (3 ativos), 45 lotes, 169 produtos
 - Queixa: no APK, EAN-13 de produto de mercado (Coca-Cola, biscoito) saía "código inválido". Hipótese (NÃO confirmada em aparelho): leitura falsa de ITF/Code 128/Code 39. `Scan.jsx`: com `variante !== "cracha"` o BarcodeDetector e o ZXing só leem ean_13/ean_8/upc_a/upc_e; crachá mantém os formatos antigos. Catálogo conferido: nenhum código depende de Code128/ITF.
 - UPC-E→UPC-A foi tentado e REMOVIDO pela banca: todo UPC-E com 6º dígito 5–9 também é EAN-8 válido (não dá para decidir pela validade), cria chaves diferentes de bot/ronda/banco. Se voltar, expandir por prefixo 0/1, no app, bot, banco e Rondas.aoLerCodigo, com testes.
 - Se ainda recusar EAN-13 certos: pedir o texto completo do aviso (mostra a quantidade de dígitos lida). Pendência: teste automático dos formatos por variante; constantes FORMATOS_PRODUTO/CRACHA.
+
+## MODO SIMPLES (2026-12-28, pedido do dono; TEMPORÁRIO: "quando eu pedir, você ativa tudo de volta")
+- App, coletor e bot só com código de barras, foto, nome, quantidade e validade (+ dias do alerta). NADA foi removido do código: telas completas (Confirmar.jsx, Lancamento.jsx, Setores, Rondas, Relatórios, voz, campanha...) só não aparecem.
+- CHAVE em 3 lugares (o `npm test` confere app = bot = SQL): `MODO_SIMPLES` em `src/lib/constantes.js` e em `supabase/functions/telegram-bot/index.ts`; `public.modo_simples()` no banco.
+- LIGAR TUDO DE VOLTA: as duas constantes = false → rodar `supabase-modo-simples-desligar.sql` → publicar bot e app. Lançamentos antigos só voltam se o dono pedir: `supabase-modo-simples-restaurar.sql` (ensaiado: 57 de 57).
+- Lançamentos de antes ficam em `produtos_arquivo` e `aprovacoes_arquivo` (RLS sem policy: ninguém lê pelo app). Catálogo intacto. Baixas antigas só somem da tela (`INICIO_SIMPLES`).
+- Regra de data (app `avaliarLancamentoSimples`, bot `proximoPasso`, banco `_simples_data`): até 10 dias para vencer (`DIAS_MAX_SIMPLES`) OU já vencido (para a folha de vencidos). Erro `validade_longe`. A trava antiga de 2 dias virou só aviso.
+- `verSimples(item)` esconde campos só na TELA; editar/copiar/baixar usa `itemReal` (registro completo), para não apagar preço, gramagem etc. já guardados. O setor mostrado é sempre OPLS (`SETOR_FOLHA`); no banco fica o setor real.
+- Pasta "Registro" (`telas/RegistroValidade.jsx` + `lib/folhaRegistro.js`): folha FOR.GDR.PRV.001 em A4, 30 itens por folha, prévia e PDF desenhados da mesma lista de formas. Vencido / A vencer pela data de hoje (vence hoje = a vencer). Logo: a pessoa escolhe a imagem (só no aparelho, `avdc_logo_folha`).
+- Se reaplicar SQL que recria `lancar_validade`, `telegram_enviar_aprovacao`, `aprovar_produto_novo`, `_produtos_regras` ou `_produtos_prox`, rode `supabase-modo-simples.sql` de novo.
+- BUG antigo corrigido: o ouvinte do coletor usava o catálogo de quando o app abriu (vazio) e tratava produto cadastrado como novo; agora `capturarRef` chama sempre a versão mais nova.
+- Teste com o app de verdade: `vite build` funciona no sandbox (npm liberado); Playwright com Supabase simulado.

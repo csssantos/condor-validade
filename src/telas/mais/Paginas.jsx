@@ -7,7 +7,7 @@ import { Sun, Moon, SunMoon, Check, Bell, BellOff, Volume2, VolumeX, Sparkles, R
 import { FUNDO_MARCA } from "../../TelasEntrada";
 import { NOVIDADES } from "../../componentes/Novidades";
 import { DashCard } from "../../componentes/dash";
-import { BLUE, LOGO_SRC, RED_DARK, RED_SOFT, SETORES } from "../../lib/constantes";
+import { MODO_SIMPLES, BLUE, LOGO_SRC, RED_DARK, RED_SOFT, SETORES } from "../../lib/constantes";
 import { supaFetchFuncionariosVisiveis } from "../../lib/dados";
 import { formatarMoeda } from "../../lib/formatos";
 import { ehNativo, isIOS, isStandalone } from "../../lib/notificacoes";
@@ -215,7 +215,7 @@ function PaginaAtalhos({ T, dark, historico, ehEncarregado, ehCorporativo, ehDev
       ...(ehCorporativo ? [{ Icon: Building2, cor: "#6D4FC2", titulo: "Painel da Rede", desc: "Todas as lojas — risco, perdas e rondas", ir: acoes.rede }] : []),
       ...(ehDev ? [{ Icon: Wrench, cor: "#3B4656", titulo: "Gestão do Aplicativo", desc: "Funcionários, lojas e produtos", ir: acoes.gestao }] : []),
     ] },
-  ].filter((g) => g.itens.length > 0);
+  ].map((g) => (MODO_SIMPLES ? { ...g, itens: g.itens.filter((it) => ["Histórico de baixas", "Convites de promotor", "Gestão do Aplicativo"].includes(it.titulo)) } : g)).filter((g) => g.itens.length > 0);
   return grupos.map((g, gi) => (
     <MaisBloco key={g.t} T={T} titulo={g.t} i={gi}>
       {g.itens.map((it, k) => (

@@ -1,0 +1,49 @@
+// Regras do MODO SIMPLES (sem tela, testadas em testes/teste-lib.jsx). As chaves ficam em constantes.js.
+import { DIAS_MAX_SIMPLES, INICIO_SIMPLES, MODO_SIMPLES, SETOR_FOLHA } from "./constantes";
+import { diasRestantes, formatarData } from "./formatos";
+
+/** Última data que dá para lançar hoje (aaaa-mm-dd). */
+function ultimaDataSimples(hoje = new Date()) {
+  const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + DIAS_MAX_SIMPLES);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Vencido = a data já passou. Vence hoje ainda conta como "a vencer". */
+const ehVencido = (validade) => diasRestantes(validade) < 0;
+
+/** Avisos possíveis (dias antes) e os que já vêm marcados. */
+function alertasSimples(validade) {
+  const d = validade ? diasRestantes(validade) : DIAS_MAX_SIMPLES;
+  const cabem = (l) => { const r = l.filter((n) => n < d); return r.length ? r : [1]; };
+  return { opcoes: cabem([7, 5, 3, 2, 1]), padrao: cabem([5, 2, 1]) };
+}
+
+/** Diz se dá para salvar e, se não der, por quê (o banco repete as mesmas regras). `aviso` não impede de lançar. */
+function avaliarLancamentoSimples({ nome, quantidade, validade, validadeAnterior }) {
+  const nao = (motivo) => ({ ok: false, motivo, aviso: "" });
+  if (!String(nome || "").trim()) return nao("Informe o nome do produto.");
+  if (!validade) return nao("Informe a data de validade.");
+  const d = diasRestantes(validade);
+  if (!validadeAnterior || validade !== validadeAnterior) { // editar sem mexer na validade não esbarra na trava de data
+    if (!(d >= -365) || d > 3650) return nao("Confira o ano da validade.");
+    if (d > DIAS_MAX_SIMPLES) return nao(`Só dá para lançar o que vence em até ${DIAS_MAX_SIMPLES} dias (até ${formatarData(ultimaDataSimples())}).`);
+  }
+  const q = Number(quantidade);
+  if (!/^\d+$/.test(String(quantidade)) || q < 1 || q > 99999) return nao("Informe a quantidade (de 1 a 99999).");
+  return { ok: true, motivo: "", aviso: d < 0 ? "Produto vencido: retire da área de venda agora. Ele entra na folha de vencidos." : d <= 2 ? "Vence em até 2 dias: leve ao gerente ou encarregado para pedir o preço direto." : "" };
+}
+
+/** Item sem os campos desligados e com o setor da folha (só para MOSTRAR; o registro original nunca é alterado). */
+function verSimples(item) {
+  if (!MODO_SIMPLES || !item) return item;
+  return { ...item, setor: SETOR_FOLHA, subsetor: null, tamanho: null, unidadeMedida: null, precoUnitario: 0, emPromocao: false, precoPromocional: null, lote: null, semLote: false, categoriaGiro: null, politicaTroca: null, familia: null, pedidoTipo: null, pedidoCampanha: null, pedidoValor: null, porPeso: false };
+}
+
+/** Baixas de antes do recomeço ficam guardadas no banco, mas fora da tela. */
+function historicoVisivel(lista) {
+  if (!MODO_SIMPLES) return lista;
+  const corte = Date.parse(INICIO_SIMPLES);
+  return (lista || []).filter((h) => Date.parse(h.dataBaixa) >= corte).map((h) => ({ ...h, setor: SETOR_FOLHA, precoUnitario: 0, lote: null, semLote: false, porPeso: false }));
+}
+
+export { alertasSimples, avaliarLancamentoSimples, ehVencido, historicoVisivel, ultimaDataSimples, verSimples };

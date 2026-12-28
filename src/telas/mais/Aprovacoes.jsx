@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "../../supabaseClient";
 import { Loader2, Package, ChevronRight, ImagePlus, ImageOff, Check, X } from "lucide-react";
-import { BLUE, RED, RED_SOFT, SETORES, SUBSETORES_PADRAO } from "../../lib/constantes";
+import { BLUE, MODO_SIMPLES, RED, RED_SOFT, SETORES, SETOR_FOLHA, SUBSETORES_PADRAO } from "../../lib/constantes";
 import { compressImage } from "../../lib/utilidades";
 import { MOLA_SUAVE, MaisBloco } from "./MaisUI";
 
@@ -16,7 +16,7 @@ const ERROS_APROVACAO = {
   motivo_invalido: "Escreva o motivo (5 a 300 caracteres).", validade_vencida: "A validade lançada já venceu. Recuse o pedido e explique o motivo.",
   produto_nao_encontrado: "Produto não encontrado.", usuario_fora_da_loja: "Quem lançou não está mais ativo nesta loja. Recuse o pedido.",
   validade_muito_proxima: "A validade lançada agora está a 2 dias ou menos. Recuse o pedido e explique o motivo.", lote_obrigatorio_telegram: "O pedido não tem lote. Recuse o pedido e explique o motivo.", ean_invalido: "O código de barras não é um código válido (EAN-8, UPC-A ou EAN-13). Recuse o pedido e explique o motivo.",
-  gramagem_invalida: "Informe a gramagem (número maior que zero).", unidade_invalida: "Escolha a unidade da gramagem.", preco_invalido: "Informe o preço (de R$ 0,01 a R$ 5.000).", subsetor_invalido: "Escolha a subcategoria.",
+  validade_longe: "A validade lançada passa de 10 dias. Recuse o pedido e explique o motivo.", gramagem_invalida: "Informe a gramagem (número maior que zero).", unidade_invalida: "Escolha a unidade da gramagem.", preco_invalido: "Informe o preço (de R$ 0,01 a R$ 5.000).", subsetor_invalido: "Escolha a subcategoria.",
 };
 
 function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) {
@@ -64,12 +64,12 @@ function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) 
   const precoNum = (v) => { const t = String(v || "").trim(); let m; if ((m = t.match(/^(\d{1,4})(?:[.,](\d{1,2}))?$/))) return Number(m[1] + "." + (m[2] ?? "0")); if ((m = t.match(/^(\d{1,2})\.(\d{3}),(\d{1,2})$/))) return Number(m[1] + m[2] + "." + m[3]); return null; };
   const tamNum = (v) => { const t = String(v || "").trim(); if (/^\d{1,3}\.\d{3}$/.test(t)) return null; return /^\d{1,6}(?:[.,]\d{1,3})?$/.test(t) ? Number(t.replace(",", ".")) : null; };
   const opcoesSub = (setor) => [...(SUBSETORES_PADRAO[setor] || []), ...subsetoresExtra.filter((x) => x.setor === setor && !(SUBSETORES_PADRAO[setor] || []).includes(x.nome)).map((x) => x.nome)];
-  const faltas = () => { const f = []; const t = tamNum(ed.tam); const pr = precoNum(ed.preco); if ((ed.nome || "").trim().length < 5) f.push("nome (mín. 5 letras)"); if (!ed.sub || !opcoesSub(ed.setor).includes(ed.sub)) f.push("subcategoria"); if (!(t > 0)) f.push(/^\d{1,3}\.\d{3}$/.test(String(ed.tam || "").trim()) ? "gramagem (use 1500 ou 1,5, sem ponto de milhar)" : "gramagem"); if (!(pr != null && pr >= 0.01 && pr <= 5000)) f.push("preço (ex.: 8,99)"); return f; };
-  const camposOk = () => { const t = tamNum(ed.tam); const pr = precoNum(ed.preco); return (ed.nome || "").trim().length >= 5 && t > 0 && !!ed.uni && pr != null && pr >= 0.01 && pr <= 5000 && !!ed.sub && opcoesSub(ed.setor).includes(ed.sub); };
+  const faltas = () => { if (MODO_SIMPLES) return (ed.nome || "").trim().length < 5 ? ["nome (mín. 5 letras)"] : !ed.setor ? ["setor"] : []; const f = []; const t = tamNum(ed.tam); const pr = precoNum(ed.preco); if ((ed.nome || "").trim().length < 5) f.push("nome (mín. 5 letras)"); if (!ed.sub || !opcoesSub(ed.setor).includes(ed.sub)) f.push("subcategoria"); if (!(t > 0)) f.push(/^\d{1,3}\.\d{3}$/.test(String(ed.tam || "").trim()) ? "gramagem (use 1500 ou 1,5, sem ponto de milhar)" : "gramagem"); if (!(pr != null && pr >= 0.01 && pr <= 5000)) f.push("preço (ex.: 8,99)"); return f; };
+  const camposOk = () => { if (MODO_SIMPLES) return faltas().length === 0; const t = tamNum(ed.tam); const pr = precoNum(ed.preco); return (ed.nome || "").trim().length >= 5 && t > 0 && !!ed.uni && pr != null && pr >= 0.01 && pr <= 5000 && !!ed.sub && opcoesSub(ed.setor).includes(ed.sub); };
   async function aprovar(a) {
     if (!camposOk()) { showToast?.("Falta: " + faltas().join(", "), "aviso"); return; }
     setOcupado(true);
-    const { error } = await supabase.rpc("aprovar_produto_novo", { p_id: a.id, p_nome: ed.nome, p_setor: ed.setor, p_foto: ed.trocouFoto ? ed.foto : null, p_trocar_foto: !!ed.trocouFoto, p_tamanho: String(tamNum(ed.tam)), p_unidade: ed.uni || "G", p_preco: precoNum(ed.preco), p_subsetor: ed.sub || "" });
+    const { error } = await supabase.rpc("aprovar_produto_novo", { p_id: a.id, p_nome: ed.nome, p_setor: ed.setor, p_foto: ed.trocouFoto ? ed.foto : null, p_trocar_foto: !!ed.trocouFoto, ...(MODO_SIMPLES ? { p_tamanho: null, p_unidade: null, p_preco: null, p_subsetor: null } : { p_tamanho: String(tamNum(ed.tam)), p_unidade: ed.uni || "G", p_preco: precoNum(ed.preco), p_subsetor: ed.sub || "" }) });
     setOcupado(false);
     if (error) { showToast?.(msgErro(error), "warn"); carregar(); return; }
     avisar(a.id); showToast?.("Produto aprovado e validade lançada", "ok"); setAberto(null); carregar();
@@ -92,7 +92,7 @@ function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) 
     <div className="lg:grid lg:grid-cols-2 lg:gap-x-6 lg:items-start">
       <MaisBloco T={T} i={0} className="lg:col-span-2">
         <div className="p-4">
-          <p style={{ color: T.subtext }} className="text-[0.7812rem] leading-relaxed">Produto novo lançado pelo Telegram só entra no catálogo depois da sua aprovação. Você corrige nome, setor e imagem e informa subcategoria, gramagem e preço (obrigatórios). A validade e a quantidade lançadas não mudam. Se recusar, o motivo volta para quem lançou.</p>
+          <p style={{ color: T.subtext }} className="text-[0.7812rem] leading-relaxed">Produto novo lançado pelo Telegram só entra no catálogo depois da sua aprovação. {MODO_SIMPLES ? "Você confere o nome e a imagem." : "Você corrige nome, setor e imagem e informa subcategoria, gramagem e preço (obrigatórios)."} A validade e a quantidade lançadas não mudam. Se recusar, o motivo volta para quem lançou.</p>
           <div className="flex gap-2 mt-3">
             {[["pendente", `Pendentes (${pend.length})`], ["historico", "Decididos"]].map(([k, t]) => (
               <button key={k} onClick={() => setAba(k)} style={{ background: aba === k ? BLUE : T.chipBg, color: aba === k ? "#fff" : T.subtext }} className="px-3.5 py-1.5 rounded-full text-[0.7812rem] font-bold">{t}</button>
@@ -112,8 +112,8 @@ function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) 
             </div>
             <div className="min-w-0 flex-1">
               <p style={{ color: T.text }} className="text-[0.8438rem] font-bold leading-tight break-words">{a.nome}</p>
-              <p style={{ color: T.subtext }} className="text-[0.7188rem] mt-0.5">{a.setor} · {a.barcode}</p>
-              <p style={{ color: T.subtext }} className="text-[0.7188rem]">Validade {fmt(a.validade)} · {a.sem_lote || !a.lote ? "sem lote" : `lote ${a.lote}`} · {a.quantidade} un · por {a.solicitante}</p>
+              <p style={{ color: T.subtext }} className="text-[0.7188rem] mt-0.5">{MODO_SIMPLES ? SETOR_FOLHA : a.setor} · {a.barcode}</p>
+              <p style={{ color: T.subtext }} className="text-[0.7188rem]">Validade {fmt(a.validade)}{MODO_SIMPLES ? "" : a.sem_lote || !a.lote ? " · sem lote" : ` · lote ${a.lote}`} · {a.quantidade} un · por {a.solicitante}</p>
               {a.status !== "pendente" && (
                 <p style={{ color: a.status === "aprovado" ? "#1F7A4D" : RED }} className="text-[0.7188rem] font-bold mt-1">{a.status === "aprovado" ? "Aprovado" : "Recusado"} por {a.decidido_por}{a.status === "recusado" && a.motivo ? ` · ${a.motivo}` : ""}</p>
               )}
@@ -127,8 +127,9 @@ function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) 
                   <label className="pt-3 text-[0.75rem] font-bold uppercase tracking-wide" style={{ color: T.subtext }}>Nome do produto
                     <input value={ed.nome || ""} maxLength={80} onChange={(e) => setEd({ ...ed, nome: e.target.value })} style={campo} className="mt-1 w-full rounded-xl px-3 py-2.5 text-[0.875rem] font-semibold normal-case tracking-normal uppercase" />
                   </label>
+                  {!MODO_SIMPLES && (<>
                   <label className="text-[0.75rem] font-bold uppercase tracking-wide" style={{ color: T.subtext }}>Setor
-                    <select value={ed.setor || ""} onChange={(e) => { const ns = e.target.value; const manter = opcoesSub(ns).includes(ed.sub); if (ed.sub && !manter) showToast?.("Setor mudou: escolha a subcategoria de novo", "aviso"); setEd({ ...ed, setor: ns, sub: manter ? ed.sub : "" }); }} style={campo} className="mt-1 w-full rounded-xl px-3 py-2.5 text-[0.875rem] font-semibold normal-case tracking-normal">
+                    <select value={ed.setor || ""} onChange={(e) => { const ns = e.target.value; const manter = opcoesSub(ns).includes(ed.sub); if (!MODO_SIMPLES && ed.sub && !manter) showToast?.("Setor mudou: escolha a subcategoria de novo", "aviso"); setEd({ ...ed, setor: ns, sub: manter ? ed.sub : "" }); }} style={campo} className="mt-1 w-full rounded-xl px-3 py-2.5 text-[0.875rem] font-semibold normal-case tracking-normal">
                       {SETORES_APROVACAO.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </label>
@@ -151,6 +152,7 @@ function PaginaAprovacoes({ T, dark, perfil, showToast, subsetoresExtra = [] }) 
                   <label className="text-[0.75rem] font-bold uppercase tracking-wide" style={{ color: T.subtext }}>Preço (obrigatório)
                     <input inputMode="decimal" value={ed.preco || ""} maxLength={9} placeholder="8,99" onChange={(e) => setEd({ ...ed, preco: e.target.value.replace(/[^0-9.,]/g, "") })} style={campo} className="mt-1 w-full rounded-xl px-3 py-2.5 text-[0.875rem] font-semibold normal-case tracking-normal" />
                   </label>
+                  </>)}
                   <div className="flex items-center gap-2">
                     <label style={{ background: T.chipBg, color: BLUE }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[0.7812rem] font-bold cursor-pointer"><ImagePlus size={15} />Trocar imagem
                       <input type="file" accept="image/*" className="hidden" onChange={(e) => { trocarFoto(e.target.files?.[0]); e.target.value = ""; }} />

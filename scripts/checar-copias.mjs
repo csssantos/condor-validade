@@ -22,4 +22,11 @@ const bot = objeto(ler("supabase/functions/telegram-bot/index.ts"), "SUBS_PADRAO
 if (!app || !bot) ruim("não consegui ler SUBSETORES_PADRAO (app) ou SUBS_PADRAO (bot)");
 else if (JSON.stringify(app) !== JSON.stringify(bot)) ruim("SUBS_PADRAO do bot difere de SUBSETORES_PADRAO do app (mantenha igual)");
 else console.log(`ok: subcategorias do bot idênticas às do app (${Object.keys(app).length} setores)`);
+// 3) MODO_SIMPLES e os setores perecíveis iguais no app e no bot
+const chave = (t) => /const MODO_SIMPLES = (true|false);/.exec(t)?.[1], per = (t) => /const SETORES_PERECIVEIS = (\[[^\]]*\]);/.exec(t)?.[1];
+const tApp = ler("src/lib/constantes.js"), tBot = ler("supabase/functions/telegram-bot/index.ts");
+if (!chave(tApp) || chave(tApp) !== chave(tBot)) ruim("MODO_SIMPLES do bot difere do app (ligue/desligue nos dois)");
+else if (!/DIAS_MAX_SIMPLES = 10;/.test(tApp) || !/DIAS_MAX_SIMPLES = 10;/.test(tBot) || !/hoje_br\(\) \+ 10/.test(ler("supabase-modo-simples.sql"))) ruim("DIAS_MAX_SIMPLES difere entre app, bot e supabase-modo-simples.sql");
+else if (!per(tApp) || per(tApp) !== per(tBot)) ruim("SETORES_PERECIVEIS do bot difere do app");
+else console.log(`ok: modo simples igual no app e no bot (${chave(tApp)})`);
 process.exit(falhas ? 1 : 0);

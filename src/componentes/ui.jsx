@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Package, Plus, Trash2, ChevronRight } from "lucide-react";
 import { FUNDO_MARCA } from "../TelasEntrada";
 import { Thumb, trocarPorBipi } from "./ItemCards";
-import { BIPI_SEM_FOTO, BLUE, BLUE_DARK, BLUE_SOFT, RED, RED_SOFT, semFotoUtil } from "../lib/constantes";
+import { BIPI_SEM_FOTO, BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, RED, RED_SOFT, semFotoUtil } from "../lib/constantes";
 import { formatarData, formatarMoeda } from "../lib/formatos";
 
 // ===== Peças novas das páginas internas (celular): mesmo palco, vidro e cartões da tela inicial =====
@@ -155,7 +155,7 @@ function LinhaProduto({ T, item, idx = 0, lotes, totalQuantidade, piorStatus, se
         <div className="px-3 pb-3 flex flex-col gap-1.5">
           {lotes.map((l) => { const cl = corDoNivel(l.status.level); return (
             <button key={l.id} onClick={() => onOpenDetail(l)} style={{ background: T.chipBg }} className="w-full text-left rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">
-              <span style={{ color: T.text }} className="text-[0.7812rem] font-bold">{formatarData(l.validade)} <span style={{ color: T.subtext }} className="font-medium">· {l.lote ? `Lote ${l.lote} · ` : ""}{l.quantidade || 1} un</span>{l.pedidoTipo ? <span style={{ color: "#1F7A45" }} className="text-[0.6875rem] font-bold"> · pedido{l.pedidoCampanha ? ` ${l.pedidoCampanha}` : ""} ✓</span> : <span style={{ color: T.subtext }} className="text-[0.6875rem] font-medium"> · sem pedido</span>}</span>
+              <span style={{ color: T.text }} className="text-[0.7812rem] font-bold">{formatarData(l.validade)} <span style={{ color: T.subtext }} className="font-medium">· {l.lote ? `Lote ${l.lote} · ` : ""}{l.quantidade || 1} un</span>{l.pedidoTipo ? <span style={{ color: "#1F7A45" }} className="text-[0.6875rem] font-bold"> · pedido{l.pedidoCampanha ? ` ${l.pedidoCampanha}` : ""} ✓</span> : MODO_SIMPLES ? null : <span style={{ color: T.subtext }} className="text-[0.6875rem] font-medium"> · sem pedido</span>}</span>
               <span style={{ background: cl.soft, color: cl.cor }} className="text-[0.6562rem] font-bold rounded-full px-2.5 py-1">{l.status.label}</span>
             </button>
           ); })}

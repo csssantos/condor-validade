@@ -5,6 +5,7 @@ import { KeyRound, Palette, Bell, LayoutGrid, Package, Megaphone, Barcode, Shiel
 import { PaginaPrivacidade, PaginaPedidosLGPD } from "../../Legal";
 import { DashPageHeader } from "../../componentes/dash";
 import { useTelaLarga } from "../../lib/tela";
+import { MODO_SIMPLES } from "../../lib/constantes";
 import { PaginaAprovacoes } from "./Aprovacoes";
 import { PaginaConta } from "./Conta";
 import { APP_VERSAO, COR_MAIS, COR_TEMA, MaisBolha, MaisHero, MaisTile } from "./MaisUI";
@@ -23,16 +24,16 @@ function MaisView(props) {
     { id: "conta", titulo: "Conta", desc: "Senha, e-mail e sessão", Icon: KeyRound, cor: COR_MAIS.conta },
     { id: "aparencia", titulo: "Aparência", desc: "Claro, escuro ou automático", Icon: Palette, cor: COR_MAIS.aparencia },
     { id: "notificacoes", titulo: "Notificações e som", desc: "Alertas e beep ao bipar", Icon: Bell, cor: COR_MAIS.notificacoes },
-    ...(ehEncarregado ? [{ id: "atalhos", titulo: "Atalhos", desc: "Análises, rondas e gestão", Icon: LayoutGrid, cor: COR_MAIS.atalhos, soMobile: true }] : []),
+    ...(ehEncarregado ? [{ id: "atalhos", titulo: MODO_SIMPLES ? "Gestão" : "Atalhos", desc: MODO_SIMPLES ? "Histórico de baixas, funcionários e promotores" : "Análises, rondas e gestão", Icon: LayoutGrid, cor: COR_MAIS.atalhos, soMobile: true }] : []),
     ...(ehEncarregado ? [{ id: "aprovacoes", titulo: "Aprovar produtos novos", desc: props.aprovPendentes > 0 ? `${props.aprovPendentes} aguardando você` : "Produtos lançados pelo Telegram aguardando você", Icon: Package, cor: COR_MAIS.aprovacoes }] : []),
-    ...(ehDev ? [
+    ...(ehDev ? [ // avisos e balança ficam escondidos no modo simples (filtro abaixo)
       { id: "avisos", titulo: "Avisos", desc: "Enviar para a rede, uma loja, setor ou pessoas", Icon: Megaphone, cor: COR_MAIS.avisos },
       { id: "balanca", titulo: "Código de balança", desc: "Prefixos e o que o código embute", Icon: Barcode, cor: COR_MAIS.balanca },
       { id: "lgpd", titulo: "Pedidos LGPD", desc: "Responder pedidos de direitos (prazo de 15 dias)", Icon: Inbox, cor: COR_MAIS.lgpd },
     ] : []),
     { id: "privacidade", titulo: "Privacidade e termos", desc: "Termos, LGPD, seus dados e direitos", Icon: ShieldCheck, cor: COR_MAIS.privacidade },
     { id: "sobre", titulo: "Sobre o app", desc: "Versão, novidades e créditos", Icon: Info, cor: COR_MAIS.sobre },
-  ];
+  ].filter((p) => !MODO_SIMPLES || !["avisos", "balanca"].includes(p.id));
   const ativa = telaLarga ? (secao || "conta") : pagina;
   const meta = PAGINAS.find((p) => p.id === ativa);
 

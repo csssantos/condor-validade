@@ -5,6 +5,9 @@ import { diasRestantes, getStatus, sugestaoDesconto } from "../src/lib/formatos"
 import { parseCodigoBalanca, celulaCSV, celulaPlanilha } from "../src/lib/utilidades";
 import { textoFaixaOffline, textoFaixaPendente, contarFilaRonda, CHAVE_FILA_RONDA, contarFilaDaPessoa, filaEnviando, erroDeRede, definirUsuarioFila, enfileirar, lerFila, gravarFila, processarFila, limparFilaOrfa } from "../src/lib/fila";
 import { etapasDoTutorial } from "../src/componentes/TutorialBipi";
+import { MODO_SIMPLES } from "../src/lib/constantes";
+import { alertasSimples, avaliarLancamentoSimples, ehVencido, historicoVisivel, ultimaDataSimples, verSimples } from "../src/lib/simples";
+import { montarFolhas } from "../src/lib/folhaRegistro";
 import { isoParaBR, brParaISO, mascaraData } from "../src/componentes/CampoData";
 
 let ok = 0, falhas = 0;
@@ -174,6 +177,34 @@ igual("pendente misto", textoFaixaPendente(1, 2), "1 registro ainda não foi env
   sincronizarTutorialVisto("u-sinc", { is_anonymous: false, user_metadata: { tutorial_visto: true } }, sb);
   sincronizarTutorialVisto("nunca-viu", { is_anonymous: false, user_metadata: {} }, sb);
   igual("não sincroniza se já está na conta ou nunca viu", n, 1);
+}
+// Modo simples e folha de registro
+{
+  const base = { nome: "IOGURTE", quantidade: "3", validade: isoDaqui(8) }, av = (x) => avaliarLancamentoSimples({ ...base, ...x });
+  igual("simples: completo salva sem aviso", [av({}).ok, av({}).aviso], [true, ""]);
+  igual("simples: falta nome/validade", [av({ nome: " " }).ok, av({ validade: "" }).ok], [false, false]);
+  igual("simples: quantidade ruim", ["", "0", "1.5", "-2", "100000", "abc"].map((q) => av({ quantidade: q }).ok), Array(6).fill(false));
+  igual("simples: vencido, hoje e até 10 dias lançam; 11 não", [-30, -1, 0, 2, 10, 11].map((d) => av({ validade: isoDaqui(d) }).ok), [true, true, true, true, true, false]);
+  igual("simples: vencido e 2 dias avisam sem travar", [!!av({ validade: isoDaqui(-1) }).aviso, !!av({ validade: isoDaqui(2) }).aviso, !!av({ validade: isoDaqui(3) }).aviso], [true, true, false]);
+  igual("simples: ano digitado errado", [av({ validade: "0026-12-30" }).ok, av({ validade: "9999-01-01" }).ok], [false, false]);
+  igual("simples: editar sem mudar a validade longa passa", av({ validade: isoDaqui(40), validadeAnterior: isoDaqui(40) }).ok, true);
+  igual("simples: última data = hoje + 10 (vira o mês e o ano)", ultimaDataSimples(new Date(2026, 11, 28)), "2027-01-07");
+  igual("simples: alertas cabem antes do vencimento", [alertasSimples(isoDaqui(10)), alertasSimples(isoDaqui(4)).padrao, alertasSimples(isoDaqui(1)).padrao, alertasSimples(isoDaqui(-3)).padrao], [{ opcoes: [7, 5, 3, 2, 1], padrao: [5, 2, 1] }, [2, 1], [1], [1]]);
+  igual("folha: hoje é a vencer, ontem é vencido", [ehVencido(isoDaqui(0)), ehVencido(isoDaqui(-1))], [false, true]);
+  const itens = Array.from({ length: 31 }, (_, k) => ({ nome: k === 5 ? "IOGURTE NATURAL INTEGRAL COM PEDACOS DE FRUTAS VERMELHAS E MEL BANDEJA COM SEIS UNIDADES PROMOCIONAL" : `PRODUTO ${k}`, validade: k ? isoDaqui(5) : isoDaqui(1), quantidade: k + 1 }));
+  const f = montarFolhas({ itens, vencido: false, auditor: "Cauã", data: "2026-12-28" }), tx = (p) => p.filter((o) => o.t === "txt").map((o) => o.s);
+  igual("folha: 31 itens viram 2 folhas, vazio vira 1", [f.length, montarFolhas({ itens: [], vencido: true, data: "2026-12-28" }).length], [2, 1]);
+  igual("folha: colunas pedidas", ["Item", "Setor", "Descrição", "Vencimento", "Quantidade"].every((c) => tx(f[0]).includes(c)) && !tx(f[0]).some((t) => /Corredor|Valor|EAN/.test(t)), true);
+  igual("folha: OPLS em cada item e data de hoje", [tx(f[0]).filter((t) => t === "OPLS").length, tx(f[1]).filter((t) => t === "OPLS").length, tx(f[0]).includes("28/12/2026")], [30, 1, true]);
+  const xis = (v) => montarFolhas({ itens, vencido: v, data: "2026-12-28" })[0].find((o) => o.s === "X").x;
+  igual("folha: X no quadro certo", xis(true) < xis(false), true);
+  igual("folha: tudo dentro do A4", f.flat().every((o) => (o.t === "txt" ? o.x >= 10 && o.x <= 200 && o.y <= 292 : o.t === "ret" ? o.x + o.w <= 200.01 && o.y + o.h <= 292 : true)), true);
+  if (MODO_SIMPLES) {
+    const it = { id: "1", nome: "X", setor: "Padaria", quantidade: 2, validade: "2027-01-01", precoUnitario: 9, tamanho: "500", lote: "L1" }, v = verSimples(it);
+    igual("simples: esconde sem alterar o original", [v.setor, v.precoUnitario, v.tamanho, v.lote, v.quantidade, it.setor, it.precoUnitario, it.lote], ["OPLS", 0, null, null, 2, "Padaria", 9, "L1"]);
+    igual("simples: histórico antigo some", historicoVisivel([{ dataBaixa: "2026-11-16T10:00:00Z" }, { dataBaixa: "2026-12-29T10:00:00Z" }]).length, 1);
+    igual("simples: tutorial sem telas desligadas", etapasDoTutorial({ nivel: 5, promotor: false, pc: false }).some((e) => ["setores", "rondas", "pedido"].includes(e.id)), false);
+  }
 }
 console.log(`teste-lib: ${ok} ok, ${falhas} falha(s)`);
 if (falhas) process.exit(1);

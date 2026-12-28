@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Package, Barcode, Percent, Tag, Clock, Layers, DollarSign, Boxes, Target, TrendingDown, ShieldAlert, Users2, ChevronRight, ShieldCheck, PackageX, Edit2, Share2, Trash2, Megaphone, CalendarDays } from "lucide-react";
 import { FUNDO_MARCA } from "../TelasEntrada";
-import { BLUE, BLUE_DARK, BLUE_SOFT, MOTIVOS_BAIXA, MOTIVOS_EXCLUSAO, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao, semFotoUtil } from "../lib/constantes";
+import { BLUE, BLUE_DARK, BLUE_SOFT, MODO_SIMPLES, MOTIVOS_BAIXA, MOTIVOS_EXCLUSAO, RED, RED_DARK, RED_SOFT, gerarCodigoLocalizacao, semFotoUtil } from "../lib/constantes";
 import { trocarPorBipi } from "../componentes/ItemCards";
 import { supaFetchAlteracoesValidade } from "../lib/dados";
 import { descontoSugerido, formatarData, formatarDataHoraExtenso, formatarMoeda, getStatus, statusStyles, useValoresVisiveis } from "../lib/formatos";
@@ -62,7 +62,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
   useEffect(() => { supaFetchAlteracoesValidade(item.barcode).then(setHistoricoValidade); }, [item.barcode]);
   const status = getStatus(item);
   const s = statusStyles(status.level);
-  const desconto = descontoSugerido(item, status);
+  const desconto = MODO_SIMPLES ? null : descontoSugerido(item, status);
   let diasTexto;
   if (status.level === "expired") diasTexto = `Vencido há ${Math.abs(status.d)} dia${Math.abs(status.d) === 1 ? "" : "s"}`;
   else if (status.d === 0) diasTexto = "Vence hoje";
@@ -183,7 +183,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
   ) : null;
   const bOutros = outrosLotes && outrosLotes.length > 0 ? (
       <div style={{ background: T.chipBg }} className="rounded-2xl p-3">
-        <p style={{ color: T.subtext }} className="text-[0.6875rem] font-bold uppercase tracking-wide mb-2 flex items-center gap-1.5"><Layers size={12} /> Outros lotes deste produto ({outrosLotes.length})</p>
+        <p style={{ color: T.subtext }} className="text-[0.6875rem] font-bold uppercase tracking-wide mb-2 flex items-center gap-1.5"><Layers size={12} /> {MODO_SIMPLES ? "Outras validades deste produto" : "Outros lotes deste produto"} ({outrosLotes.length})</p>
         <div className="flex flex-col gap-1.5">
           {outrosLotes.map((l) => {
             const sl = statusStyles(getStatus(l).level);
@@ -193,7 +193,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
                   <div className="flex items-center gap-1.5">
                     <span style={{ background: sl.bg, color: sl.fg }} className="text-[0.6875rem] font-bold px-1.5 py-0.5 rounded">{sl.label}</span>
                     <span className="text-xs font-semibold">{formatarData(l.validade)}</span>
-                    <span style={{ color: T.subtext }} className="text-[0.6875rem]">· {l.lote ? `Lote ${l.lote} · ` : ""}{l.quantidade || 1}{l.porPeso ? "kg" : "un"}{l.pedidoTipo ? " · pedido ✓" : " · sem pedido"}</span>
+                    <span style={{ color: T.subtext }} className="text-[0.6875rem]">· {l.lote ? `Lote ${l.lote} · ` : ""}{l.quantidade || 1}{l.porPeso ? "kg" : "un"}{MODO_SIMPLES ? "" : l.pedidoTipo ? " · pedido ✓" : " · sem pedido"}</span>
                   </div>
                   {gerarCodigoLocalizacao(l) && <p style={{ color: T.subtext }} className="text-[0.6875rem] mt-0.5 font-mono">{gerarCodigoLocalizacao(l)}</p>}
                 </div>
@@ -239,7 +239,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
       )}
       {!onBaixa && (status.level === "expired" || status.d <= 10) && (
         <p style={{ background: T.chipBg, color: T.subtext }} className="rounded-2xl px-3.5 py-2.5 text-[0.7188rem] leading-snug">
-          Baixa, exclusão e pedido de campanha deste produto (setor {item.setor}) são feitos pelo encarregado desse setor ou por cargo acima.
+          {MODO_SIMPLES ? "Baixa e exclusão" : "Baixa, exclusão e pedido de campanha"} deste produto (setor {item.setor}) são feitas pelo encarregado desse setor ou por cargo acima.
         </p>
       )}
     </div>
@@ -375,7 +375,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
             {onDuplicate && (
               <button onClick={() => onDuplicate(item)} className="flex flex-col items-center gap-1.5">
                 <div style={{ background: T.chipBg }} className="h-11 w-11 rounded-2xl flex items-center justify-center"><Layers size={16} style={{ color: T.text }} /></div>
-                <span style={{ color: T.subtext }} className="text-[0.6875rem] font-medium">Novo lote</span>
+                <span style={{ color: T.subtext }} className="text-[0.6875rem] font-medium">{MODO_SIMPLES ? "Outra validade" : "Novo lote"}</span>
               </button>
             )}
             <button onClick={() => onShare(item)} className="flex flex-col items-center gap-1.5">
@@ -429,7 +429,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
                 </motion.button>
               )}
               {onEdit && <button onClick={() => onEdit(item)} style={{ background: T.chipBg, color: T.text }} className="h-11 px-4 rounded-full flex items-center gap-2 text-sm font-semibold hover:brightness-95"><Edit2 size={15} /> Editar</button>}
-              {onDuplicate && <button onClick={() => onDuplicate(item)} style={{ background: T.chipBg, color: T.text }} className="h-11 px-4 rounded-full flex items-center gap-2 text-sm font-semibold hover:brightness-95"><Layers size={15} /> Novo lote</button>}
+              {onDuplicate && <button onClick={() => onDuplicate(item)} style={{ background: T.chipBg, color: T.text }} className="h-11 px-4 rounded-full flex items-center gap-2 text-sm font-semibold hover:brightness-95"><Layers size={15} /> {MODO_SIMPLES ? "Outra validade" : "Novo lote"}</button>}
               <button onClick={() => onShare(item)} style={{ background: T.chipBg, color: T.text }} className="h-11 px-4 rounded-full flex items-center gap-2 text-sm font-semibold hover:brightness-95"><Share2 size={15} /> Compartilhar</button>
               {onExcluir && <button onClick={() => setConfirmandoExclusao(true)} style={{ background: RED_SOFT, color: RED_DARK }} className="h-11 px-4 rounded-full flex items-center gap-2 text-sm font-semibold hover:brightness-95"><Trash2 size={15} /> Excluir</button>}
             </div>
@@ -471,7 +471,7 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
                   <p style={{ color: T.subtext }} className="text-[0.75rem] font-bold uppercase tracking-wide pt-2 pb-1">Dados do produto</p>
                   {[
                     ["Setor", `${item.setor}${item.subsetor ? " · " + item.subsetor : ""}`],
-                    ["Lote", item.lote || (item.semLote ? "Sem lote" : "—")],
+                    ["Lote", MODO_SIMPLES ? null : item.lote || (item.semLote ? "Sem lote" : "—")],
                     ["Alerta", [item.diasAlerta, ...(item.diasAlertaExtras || [])].sort((a, b) => b - a).join(", ") + " dias antes"],
                     ["Família", item.familia],
                     ["Localização", gerarCodigoLocalizacao(item)],
@@ -543,12 +543,12 @@ function ProductDetailModal({ T, item, outrosLotes, onTrocarLote, onClose, onEdi
 
           {subEtapa === "quantidade" && (
             <>
-              <p className="text-[0.75rem] font-semibold mb-1.5">Baixa total do lote</p>
+              <p className="text-[0.75rem] font-semibold mb-1.5">{MODO_SIMPLES ? "Confirme a baixa" : "Baixa total do lote"}</p>
               <div style={{ background: T.chipBg }} className="rounded-xl px-3 py-2.5">
                 <p className="text-sm font-bold">{item.quantidade ? `${item.quantidade}${item.porPeso ? " kg" : " unidade(s)"}` : "Quantidade não informada"} · {motivoPendente}</p>
                 <p style={{ color: T.subtext }} className="text-[0.75rem] mt-0.5">Validade {formatarData(item.validade)}{item.lote ? ` · lote ${item.lote}` : ""}</p>
               </div>
-              <p style={{ color: T.subtext }} className="text-[0.6562rem] mt-1.5 leading-snug">A baixa é sempre do lote inteiro: tudo o que está lançado neste lote sai do estoque e vai para o histórico com este motivo.{item.emPromocao ? " Este lote está em promoção: a baixa registra o lote todo, não só o que sobrou." : ""}</p>
+              <p style={{ color: T.subtext }} className="text-[0.6562rem] mt-1.5 leading-snug">{MODO_SIMPLES ? "A baixa é de tudo o que está lançado com esta validade: sai do controle" : "A baixa é sempre do lote inteiro: tudo o que está lançado neste lote sai do estoque"} e vai para o histórico com este motivo.{item.emPromocao ? " Este lote está em promoção: a baixa registra o lote todo, não só o que sobrou." : ""}</p>
               <div className="flex gap-2 mt-3">
                 <button onClick={() => setSubEtapa(null)} style={{ color: T.subtext }} className="flex-1 text-xs py-2.5">Voltar</button>
                 <button onClick={() => onBaixa(item, motivoPendente)}

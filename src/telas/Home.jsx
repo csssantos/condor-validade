@@ -10,7 +10,7 @@ import { FUNDO_MARCA } from "../TelasEntrada";
 import { EmptyState, FichaFiltro, GrupoFiltro, Thumb } from "../componentes/ItemCards";
 import { DashBadge, DashCard, DashDonut, DashHBars, DashKpi, DashPageHeader, DashTable, DashTabs } from "../componentes/dash";
 import { CartaoGrade, LinhaProduto } from "../componentes/ui";
-import { BLUE, BLUE_DARK, BLUE_SOFT, LOGO_SRC, RED, RED_DARK, RED_SOFT, agruparItensPorProduto, ehPerecivel } from "../lib/constantes";
+import { BLUE, BLUE_DARK, BLUE_SOFT, LOGO_SRC, MODO_SIMPLES, RED, RED_DARK, RED_SOFT, agruparItensPorProduto, ehPerecivel } from "../lib/constantes";
 import { formatarData, formatarMoeda, getStatus, statusStyles, useFormatarMoedaComCamada, useValoresVisiveis } from "../lib/formatos";
 import { textoLote } from "../lib/produto";
 import { calcularPrioridade, sanitizarTexto } from "../lib/utilidades";
@@ -54,10 +54,10 @@ function TabelaProdutos({ T, itens, onOpenDetail, limite = 60, mostrarSetor = tr
       </div>) },
     ...(mostrarSetor ? [{ key: "setor", label: "Setor", render: (i) => <span style={{ color: T.subtext }}>{i.setor}</span> }] : []),
     { key: "validade", label: "Validade", render: (i) => <span className="tabular-nums">{formatarData(i.validade)}</span> },
-    { key: "lote", label: "Lote", render: (i) => <span style={{ color: T.subtext }} className="tabular-nums">{textoLote(i) || "—"}</span> },
+    ...(MODO_SIMPLES ? [] : [{ key: "lote", label: "Lote", render: (i) => <span style={{ color: T.subtext }} className="tabular-nums">{textoLote(i) || "—"}</span> }]),
     { key: "dias", label: "Prazo", render: (i) => { const b = NIVEL_BADGE(i.status.level); return <DashBadge bg={b.bg} color={b.fg}>{diasTexto(i.status.d)}</DashBadge>; } },
     { key: "quantidade", label: "Qtd", align: "right", render: (i) => <span className="tabular-nums">{i.quantidade ?? 1}</span> },
-    { key: "valor", label: "Valor", align: "right", render: (i) => <span className="tabular-nums font-semibold">{fmt((Number(i.quantidade) || 1) * (Number(i.precoUnitario) || 0))}</span> },
+    ...(MODO_SIMPLES ? [] : [{ key: "valor", label: "Valor", align: "right", render: (i) => <span className="tabular-nums font-semibold">{fmt((Number(i.quantidade) || 1) * (Number(i.precoUnitario) || 0))}</span> }]),
     { key: "status", label: "Status", align: "right", render: (i) => { const b = statusStyles(i.status.level); return <span style={{ background: b.bg, color: b.fg }} className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-full">{i.status.label}</span>; } },
   ];
   return (
@@ -103,12 +103,12 @@ function ProdutosDashboard({ T, items, historico, search, setSearch, filtroSetor
   return (
     <div className="hidden lg:block">
       <DashPageHeader T={T} title="Produtos monitorados" subtitle={`${kpi.total} produtos acompanhados na loja`}
-        right={<button onClick={onVerPrioridades} style={{ background: T.card, borderColor: T.border, color: T.text }} className="text-xs font-semibold px-3.5 py-2 rounded-xl border">Ver prioridade de perda</button>} />
+        right={MODO_SIMPLES ? null : <button onClick={onVerPrioridades} style={{ background: T.card, borderColor: T.border, color: T.text }} className="text-xs font-semibold px-3.5 py-2 rounded-xl border">Ver prioridade de perda</button>} />
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
         <DashKpi T={T} label="Total monitorado" value={kpi.total} sub="produtos com validade" Icon={Boxes} accent={BLUE} />
         <DashKpi T={T} label="Vencidos" value={kpi.venc} sub="retirar da área de venda" Icon={AlertTriangle} accent={RED_DARK} />
         <DashKpi T={T} label="Em alerta" value={kpi.alerta} sub={`${kpi.aten} em atenção`} Icon={ClockIcon} accent="#C98A0C" />
-        <DashKpi T={T} label="Valor em risco" value={fmt(kpi.risco)} sub="vencidos + em alerta" Icon={TrendingDown} accent={RED} />
+        {MODO_SIMPLES ? <DashKpi T={T} label="Em dia" value={kpi.total - kpi.venc - kpi.alerta} sub="fora do prazo de alerta" Icon={ShieldCheckIcon} accent="#1F9D55" /> : <DashKpi T={T} label="Valor em risco" value={fmt(kpi.risco)} sub="vencidos + em alerta" Icon={TrendingDown} accent={RED} />}
       </div>
       <div className="grid grid-cols-3 gap-4 mb-5">
         <DashCard T={T} title="Situação dos produtos" subtitle="Distribuição por status">
@@ -124,7 +124,7 @@ function ProdutosDashboard({ T, items, historico, search, setSearch, filtroSetor
         </DashCard>
       </div>
       <DashCard T={T} title="Lista de produtos" subtitle={`${lista.length} resultado(s)`}
-        right={<DashTabs T={T} value={categoria} onChange={(v) => { setCategoria(v); setFiltroSetor("Todos"); }} options={[{ id: "todos", label: "Todos" }, { id: "pereciveis", label: "Perecíveis" }, { id: "outros", label: "Outros" }]} />}>
+        right={MODO_SIMPLES ? null : <DashTabs T={T} value={categoria} onChange={(v) => { setCategoria(v); setFiltroSetor("Todos"); }} options={[{ id: "todos", label: "Todos" }, { id: "pereciveis", label: "Perecíveis" }, { id: "outros", label: "Outros" }]} />}>
         <DashFiltros T={T}>
           <div style={{ background: T.inputBg, borderColor: T.inputBorder }} className="flex items-center gap-2 border rounded-xl px-3 py-2 flex-1 min-w-[16rem]">
             <MagnifyingGlassIcon className="w-4 h-4" style={{ color: T.subtext }} />
@@ -215,14 +215,14 @@ function HomeView({ T, items, historico, search, setSearch, filtroSetor, setFilt
   });
 
   const trocaTotal = comparativoTroca.semTroca + comparativoTroca.comTroca + comparativoTroca.naoInformado;
-  const mostrarPrioridade = !modoEmergencia && resumoPrioridade.total > 0;
-  const mostrarTroca = !modoEmergencia && trocaTotal > 0;
+  const mostrarPrioridade = !MODO_SIMPLES && !modoEmergencia && resumoPrioridade.total > 0;
+  const mostrarTroca = !MODO_SIMPLES && !modoEmergencia && trocaTotal > 0;
   const pontoTroca = (cor) => <span style={{ background: cor }} className="h-2 w-2 rounded-full shrink-0" />;
 
   return (
     <div>
       {comPalco && (
-        <PalcoInicio logo={LOGO_SRC} nome={nomeUsuario} loja={lojaNumero} valorNum={valorEmRisco} formatarMoeda={formatarMoeda}
+        <PalcoInicio simples={MODO_SIMPLES} logo={LOGO_SRC} nome={nomeUsuario} loja={lojaNumero} valorNum={valorEmRisco} formatarMoeda={formatarMoeda}
           vencidos={vencidos} alerta={emAlerta} total={total} emergencia={modoEmergencia} onEmergencia={() => setModoEmergencia((v) => !v)} atualizacaoPendente={atualizacaoPendente} onAtualizacao={onAtualizacao}
           notifOk={notifPermission === "granted"} onNotif={onToggleNotif} dark={dark} onTema={onTema} />
       )}
@@ -320,9 +320,9 @@ function HomeView({ T, items, historico, search, setSearch, filtroSetor, setFilt
                 </div>
               </div>
               <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4">
-                <GrupoFiltro T={T} titulo="Categoria" opcoes={[["todos", "Todos"], ["pereciveis", "Perecíveis"], ["outros", "Outros setores"]]} valor={categoriaFiltro} onChange={(v) => { setCategoriaFiltro(v); setFiltroSetor("Todos"); }} />
-                {setoresDisponiveis.length > 1 && <GrupoFiltro T={T} titulo="Setor" opcoes={setoresDisponiveis.map((x) => [x, x])} valor={filtroSetor} onChange={setFiltroSetor} />}
-                <GrupoFiltro T={T} titulo="Política de troca" opcoes={[["todas", "Todas"], ["sem_troca", "Sem troca"], ["com_troca", "Com troca"], ["nao_informado", "Não informada"]]} valor={trocaFiltro} onChange={setTrocaFiltro} />
+                {!MODO_SIMPLES && <GrupoFiltro T={T} titulo="Categoria" opcoes={[["todos", "Todos"], ["pereciveis", "Perecíveis"], ["outros", "Outros setores"]]} valor={categoriaFiltro} onChange={(v) => { setCategoriaFiltro(v); setFiltroSetor("Todos"); }} />}
+                {!MODO_SIMPLES && setoresDisponiveis.length > 1 && <GrupoFiltro T={T} titulo="Setor" opcoes={setoresDisponiveis.map((x) => [x, x])} valor={filtroSetor} onChange={setFiltroSetor} />}
+                {!MODO_SIMPLES && <GrupoFiltro T={T} titulo="Política de troca" opcoes={[["todas", "Todas"], ["sem_troca", "Sem troca"], ["com_troca", "Com troca"], ["nao_informado", "Não informada"]]} valor={trocaFiltro} onChange={setTrocaFiltro} />}
                 <GrupoFiltro T={T} titulo="Ordenar por" opcoes={[["urgencia", "Urgência"], ["nome", "Nome"], ["setor", "Setor"], ["validade", "Validade distante"]]} valor={ordenarPor} onChange={setOrdenarPor} />
               </div>
               <div style={{ borderColor: T.border }} className="shrink-0 flex gap-2 px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t">

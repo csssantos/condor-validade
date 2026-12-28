@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { BellIcon, BellSlashIcon, SunIcon, MoonIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
 import { Search } from "lucide-react";
 import { BotaoAtualizacao } from "./Atualizacao";
-import { BLUE } from "../lib/constantes";
+import { BLUE, MODO_SIMPLES } from "../lib/constantes";
 import { LogoBipi } from "./LogoBipi";
 import { useTelaLarga } from "../lib/tela";
 
@@ -13,13 +13,13 @@ function Header({ T, flow, tab, onBack, dark, setDark, notifPermission, onToggle
   const titles = {
     produtos: "Produtos monitorados", "cfg-conta": "Conta", "cfg-aparencia": "Aparência", "cfg-notificacoes": "Notificações e som",
     "cfg-aprovacoes": "Aprovar produtos novos", "cfg-avisos": "Avisos", "cfg-balanca": "Código de balança", "cfg-privacidade": "Privacidade e termos", "cfg-sobre": "Sobre o app",
-    home: "Bipi Validade", scan: "Bipar produto", confirm: "Dados do produto",
+    home: "Bipi Validade", scan: "Bipar produto", confirm: MODO_SIMPLES ? "Lançar validade" : "Dados do produto",
     expiry: "Data de validade", historico: "Histórico de baixas", ajustes: "Mais", auditoria: "Auditoria",
     prioridade: "Prioridade de Perda",
-    setores: "Setores", torre: "Torre de Controle", rondas: "Rondas", relatorios: "Relatórios", rede: "Painel da Rede", gestao: "Gestão do Aplicativo", convites: "Convites de promotor",
+    registro: "Registro de validade", setores: "Setores", torre: "Torre de Controle", rondas: "Rondas", relatorios: "Relatórios", rede: "Painel da Rede", gestao: "Gestão do Aplicativo", convites: "Convites de promotor",
     previsao: "Previsão Operacional", prevencao: "Prevenção de Perdas", assistente: "Assistente IA"
   };
-  const title = flow ? titles[flow] : (telaLarga && tab === "home" ? "Dashboard" : titles[tab]);
+  const title = flow ? titles[flow] : (telaLarga && tab === "home" ? (MODO_SIMPLES ? "Produtos" : "Dashboard") : titles[tab]);
   if (!telaLarga && !flow && tab === "home") return null; // celular: a tela inicial tem o próprio palco (logo, tema e notificações)
   if (telaLarga) {
     const iniciais = (nomeUsuario || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();

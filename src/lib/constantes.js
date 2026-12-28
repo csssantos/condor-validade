@@ -149,10 +149,18 @@ const SITE_URL = String(import.meta.env.VITE_SITE_URL || window.location.origin)
 
 // TEMPORÁRIO (apresentação 2026-11-17): produto sem foto utilizável fica FORA da tela de início. Para voltar: ESCONDER_SEM_FOTO = false.
 // "Sem foto utilizável" = sem foto ou só com link do Open Food Facts (que não abre); o banco guarda o mesmo critério em produtos.invisivel (1 = escondido, 0 = aparece).
-const ESCONDER_SEM_FOTO = true;
+// MODO SIMPLES (2026-12-28, pedido do dono): app só com código de barras, foto, nome, quantidade e validade, para perecíveis.
+// Nada foi apagado: preço, gramagem, lote, endereçamento, campanha, rondas, análises, IA e voz só ficam escondidos.
+// PARA VOLTAR TUDO: MODO_SIMPLES = false aqui E em supabase/functions/telegram-bot/index.ts, e rodar supabase-modo-simples-desligar.sql.
+const MODO_SIMPLES = true;
+const INICIO_SIMPLES = "2026-12-28T00:00:00-03:00"; // recomeço do zero: baixas de antes disso não aparecem
+const DIAS_MAX_SIMPLES = 10; // só lança o que vence em até 10 dias (ou já venceu). Igual no bot e no SQL (_simples_data)
+const SETOR_FOLHA = "OPLS"; // setor mostrado no app e na folha de registro
+const SETOR_PADRAO_SIMPLES = "Frios e Laticínios"; // setor gravado para produto novo (o produto já cadastrado mantém o dele)
+const ESCONDER_SEM_FOTO = !MODO_SIMPLES; // no modo simples tudo o que for lançado aparece, com ou sem foto
 const BIPI_SEM_FOTO = "/bipi-acenando.png";
 function semFotoUtil(foto) { const f = String(foto ?? "").trim(); return !f || (!f.startsWith("data:") && /openfoodfacts\.org/i.test(f)); }
 // Sempre pela foto atual (a coluna invisivel do banco é igual, mas pode ficar velha na memória depois de editar).
 function invisivelNoInicio(item) { return ESCONDER_SEM_FOTO && semFotoUtil(item?.foto); }
 
-export { ESCONDER_SEM_FOTO, BIPI_SEM_FOTO, semFotoUtil, invisivelNoInicio, BG, BLUE, BLUE_DARK, BLUE_SOFT, CATALOG_KEY, CATEGORIAS_GIRO, DIAS_ALERTA_BASE, HIST_KEY, INK, ITEMS_KEY, LOGO_BIPI_PROPORCAO, LOGO_SRC, MOTIVOS_BAIXA, MOTIVOS_EXCLUSAO, NOTIF_KEY, POLITICAS_TROCA, PREFS_KEY, RED, RED_DARK, RED_SOFT, SETORES, SETORES_PERECIVEIS, SETORES_PERECIVEIS_EXTRA, SITE_URL, SNAPSHOT_KEY, SUBSETORES_PADRAO, USER_KEY, agruparItensPorProduto, definirSetoresPereciveisExtra, ehPerecivel, gerarCodigoLocalizacao, setorPrincipal, subsetorEfetivo };
+export { MODO_SIMPLES, DIAS_MAX_SIMPLES, SETOR_FOLHA, SETOR_PADRAO_SIMPLES, INICIO_SIMPLES, ESCONDER_SEM_FOTO, BIPI_SEM_FOTO, semFotoUtil, invisivelNoInicio, BG, BLUE, BLUE_DARK, BLUE_SOFT, CATALOG_KEY, CATEGORIAS_GIRO, DIAS_ALERTA_BASE, HIST_KEY, INK, ITEMS_KEY, LOGO_BIPI_PROPORCAO, LOGO_SRC, MOTIVOS_BAIXA, MOTIVOS_EXCLUSAO, NOTIF_KEY, POLITICAS_TROCA, PREFS_KEY, RED, RED_DARK, RED_SOFT, SETORES, SETORES_PERECIVEIS, SETORES_PERECIVEIS_EXTRA, SITE_URL, SNAPSHOT_KEY, SUBSETORES_PADRAO, USER_KEY, agruparItensPorProduto, definirSetoresPereciveisExtra, ehPerecivel, gerarCodigoLocalizacao, setorPrincipal, subsetorEfetivo };

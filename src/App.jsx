@@ -19,7 +19,7 @@ import { Gestos } from "./componentes/Gestos";
 import { profundidade, passoVoltar, reconciliar, guardaVoltar } from "./lib/gestos";
 import { AtualizacaoModal, NOVIDADES, gravarNovidadeVista, lerNovidadeVista, novidadesParaCargo } from "./componentes/Novidades";
 import { LogoBipi } from "./componentes/LogoBipi";
-import { BLUE, BLUE_SOFT, LOGO_SRC, PREFS_KEY, RED, RED_DARK, RED_SOFT, SITE_URL, SNAPSHOT_KEY, SUBSETORES_PADRAO, definirSetoresPereciveisExtra, invisivelNoInicio, setorPrincipal } from "./lib/constantes";
+import { BLUE, BLUE_SOFT, LOGO_SRC, PREFS_KEY, RED, RED_DARK, RED_SOFT, SITE_URL, SNAPSHOT_KEY, SUBSETORES_PADRAO, MODO_SIMPLES, definirSetoresPereciveisExtra, invisivelNoInicio, setorPrincipal } from "./lib/constantes";
 import { LOJA_ID_ATIVA, avisoFromRow, historicoFromRow, loadLocal, produtoFromRow, registrarAuditoria, saveLocal, setLojaIdAtiva, supaCriarSetorCustomizado, supaCriarSubsetorCustomizado, supaEnviarResumoRede, supaFetchAuditoria, supaFetchAvisosRecentes, supaFetchCatalogo, supaFetchConfigLoja, supaFetchHistorico, supaFetchProdutos, supaFetchRondas, supaFetchSetoresCustomizados, supaFetchSubsetoresCustomizados, supaRegistrarAlteracaoValidade, supaRegistrarPedido } from "./lib/dados";
 import { avisarErroGravacao, erroDeRede, gravarCatalogo, gravarComFila, gravarHistorico, gravarProduto, lerFila, filaEnviando, contarFilaDaPessoa, mensagemErroGravacao, processarFila, removerProduto, definirUsuarioFila, usuarioFila, limparFilaOrfa } from "./lib/fila";
 import { PermissoesContext, formatarData, formatarDataHoraExtenso, formatarMoeda, getStatus, getTokens, precisaNotificar, sugestaoDesconto } from "./lib/formatos";
@@ -36,6 +36,9 @@ import { DashboardView } from "./telas/Dashboard";
 import { ConvitesPromotorView, GestaoAplicativoView } from "./telas/Gestao";
 import { HomeView, ProdutosDashboard } from "./telas/Home";
 import { ExpiryView } from "./telas/Lancamento";
+import { LancamentoSimples } from "./telas/LancamentoSimples";
+import { RegistroValidadeView } from "./telas/RegistroValidade";
+import { historicoVisivel, verSimples } from "./lib/simples";
 import { ProductDetailModal } from "./telas/ProdutoDetalhe";
 import { TorreControleView } from "./telas/RedeTorre";
 import { RelatoriosView } from "./telas/Relatorios";
@@ -120,14 +123,16 @@ function AppInner() {
   // fundação real do multiloja: antes disso, todo mundo lia os dados da loja 79 igual.
   useEffect(() => { setLojaIdAtiva(lojaAtiva?.id); }, [lojaAtiva?.id]);
   // Antes havia um modo para esconder valores em R$ de funcionários; foi removido (todos veem os valores).
-  const podeVerValores = true;
+  const podeVerValores = !MODO_SIMPLES; // modo simples: nenhum valor em R$ na tela
   const [catalog, setCatalog] = useState({});
   // Autocomplete de nome no cadastro — lista enxuta de nomes já usados, sem duplicar
   const nomesExistentesCatalogo = useMemo(() => Array.from(new Set(Object.values(catalog).map((c) => c.nome).filter(Boolean))), [catalog]);
   const [items, setItems] = useState([]);
   // TEMPORÁRIO (ver ESCONDER_SEM_FOTO em lib/constantes.js): a tela de início não mostra produto sem foto utilizável.
-  const itemsInicio = useMemo(() => items.filter((i) => !invisivelNoInicio(i)), [items]);
-  const [historico, setHistorico] = useState([]);
+  const itemsInicio = useMemo(() => items.filter((i) => !invisivelNoInicio(i)).map(verSimples), [items]);
+  const [historicoTodo, setHistorico] = useState([]);
+  const historico = useMemo(() => historicoVisivel(historicoTodo), [historicoTodo]);
+  const itemReal = (it) => items.find((x) => x.id === it.id) || it; // o que a tela mostra pode estar sem os campos desligados: editar/copiar usa sempre o registro completo
   const [rondas, setRondas] = useState([]);
   const [auditoria, setAuditoria] = useState([]);
   const [setoresExtra, setSetoresExtra] = useState([]);
@@ -156,6 +161,7 @@ function AppInner() {
   }, []);
   const [desfazer, setDesfazer] = useState(null); // { id, mensagem, onDesfazer }
   const [detalheItem, setDetalheItem] = useState(null);
+  const detalhe = detalheItem ? items.find((i) => i.id === detalheItem.id) || detalheItem : null; // registro completo do produto aberto (permissões e lotes usam ele)
   const [online, setOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
 
   const sessaoRef = useRef(null);
@@ -486,8 +492,8 @@ function AppInner() {
 
   // mantém um instantâneo local sempre atualizado pra abrir o app offline com os últimos dados
   useEffect(() => {
-    if (!loading && sessaoRef.current) saveLocal(SNAPSHOT_KEY, { uid: sessaoRef.current, cat: catalog, its: items, hist: historico });
-  }, [catalog, items, historico, loading]);
+    if (!loading && sessaoRef.current) saveLocal(SNAPSHOT_KEY, { uid: sessaoRef.current, cat: catalog, its: items, hist: historicoTodo });
+  }, [catalog, items, historicoTodo, loading]);
 
   // ---------- Sistema de avisos: modalzinho de comunicado geral (demo — por enquanto pra todo mundo) ----------
   const AVISOS_VISTOS_KEY = "avdc_avisos_vistos";
@@ -750,9 +756,9 @@ function AppInner() {
       if (plano.criarBase) saveLocal(kBase, Date.now());
       if (plano.marcar.length) saveLocal(kLista, [...loadLocal(kLista, []), ...plano.marcar].slice(-2000));
       for (const { it, st } of plano.avisar) {
-        const desconto = sugestaoDesconto(st.d, it.precoUnitario);
+        const desconto = MODO_SIMPLES ? null : sugestaoDesconto(st.d, it.precoUnitario);
         const corpoLinhas = [
-          st.level === "expired" ? (podeGerirProduto(it) ? "Produto vencido — retire de venda e registre a baixa." : "Produto vencido — retire de venda e avise o encarregado do setor.") : `Vence em ${st.d} dia(s) · Setor ${it.setor}`,
+          st.level === "expired" ? (podeGerirProduto(it) ? "Produto vencido — retire de venda e registre a baixa." : "Produto vencido — retire de venda e avise o encarregado do setor.") : `Vence em ${st.d} dia(s)${MODO_SIMPLES ? "" : ` · Setor ${it.setor}`}`,
           desconto ? `💡 Sugestão: ${desconto.pct}% OFF (${desconto.label})` : null
         ].filter(Boolean);
         await dispararNotificacao(`⚠️ ${it.nome}`, { corpo: corpoLinhas.join("\n"), imagem: it.foto || null, tag: `produto-${it.id}`, dados: { itemId: it.id, url: `/?produto=${it.id}` } });
@@ -918,6 +924,7 @@ function AppInner() {
     const balanca = parseCodigoBalanca(clean, configBalanca);
     if (balanca) {
       playBeep(prefs.som);
+      if (MODO_SIMPLES) { setEditingItemId(null); setPendingBarcode(`bal:${balanca.codigoBase}`); setDraftProduct({ nome: "", setor: "", foto: null, ...(catalog[`bal:${balanca.codigoBase}`] || {}), codigoBaseBalanca: balanca.codigoBase }); setIntencaoFluxo("validade"); setFlow("confirm"); return; }
       setPendingBarcode(clean);
       const chaveCatalogo = `bal:${balanca.codigoBase}`;
       const known = catalog[chaveCatalogo];
@@ -943,6 +950,7 @@ function AppInner() {
     }
     playBeep(prefs.som); // o bip só toca para código ACEITO (antes apitava e depois recusava)
     setPendingBarcode(clean);
+    if (MODO_SIMPLES) { setEditingItemId(null); setDraftProduct(known ? { ...known } : { nome: "", setor: "", foto: null }); setIntencaoFluxo("validade"); setFlow("confirm"); return; } // novo ou conhecido: direto para a tela única
     if (known) {
       setDraftProduct({ ...known });
       setIntencaoFluxo("validade");
@@ -973,12 +981,13 @@ function AppInner() {
   const coletorBufferRef = useRef("");
   const coletorTimeoutRef = useRef(null);
   const coletorInputRef = useRef(null);
+  const capturarRef = useRef(null); capturarRef.current = handleBarcodeCaptured;
 
   function confirmarLeituraColetor(codigo) {
     clearTimeout(coletorTimeoutRef.current);
     coletorBufferRef.current = "";
     if (coletorInputRef.current) coletorInputRef.current.value = "";
-    if (codigo.length >= 4) handleBarcodeCaptured(codigo);
+    if (codigo.length >= 4) capturarRef.current(codigo); // sempre a versão mais nova: o ouvinte do teclado nasce antes de o catálogo carregar
   }
 
   useEffect(() => {
@@ -1083,15 +1092,30 @@ function AppInner() {
     const notified = loadLocal(kLista, []);
     if (notified.includes(chave)) return;
     saveLocal(kLista, [...notified, chave].slice(-2000)); // marca ANTES de avisar: o efeito não repete o mesmo item
-    const desconto = sugestaoDesconto(st.d, item.precoUnitario);
+    const desconto = MODO_SIMPLES ? null : sugestaoDesconto(st.d, item.precoUnitario);
     const corpoLinhas = [
-      st.level === "expired" ? (podeGerirProduto(item) ? "Produto vencido — retire de venda e registre a baixa." : "Produto vencido — retire de venda e avise o encarregado do setor.") : `Vence em ${st.d} dia(s) · Setor ${item.setor}`,
+      st.level === "expired" ? (podeGerirProduto(item) ? "Produto vencido — retire de venda e registre a baixa." : "Produto vencido — retire de venda e avise o encarregado do setor.") : `Vence em ${st.d} dia(s)${MODO_SIMPLES ? "" : ` · Setor ${item.setor}`}`,
       desconto ? `💡 Sugestão: ${desconto.pct}% OFF (${desconto.label})` : null
     ].filter(Boolean);
     await dispararNotificacao(`⚠️ ${item.nome}`, { corpo: corpoLinhas.join("\n"), imagem: item.foto || null, tag: `produto-${item.id}`, dados: { itemId: item.id, url: `/?produto=${item.id}` } });
   }
 
-  function saveAlertItem(dados) {
+  // Modo simples: a tela única manda o que a pessoa vê (nome, foto, setor, quantidade, validade). Os campos desligados
+  // que já existiam no cadastro (preço, gramagem...) continuam guardados como estavam.
+  function salvarLancamentoSimples({ produto, dados }) {
+    const completo = { ...draftProduct, ...produto };
+    const chave = chaveCatalogo(pendingBarcode, completo), atual = catalog[chave];
+    if (!atual || atual.nome !== completo.nome || atual.setor !== completo.setor || (atual.foto || null) !== (completo.foto || null)) {
+      const base = atual || {}, de = (k, p = null) => base[k] ?? completo[k] ?? p;
+      const entrada = { ...base, barcode: chave, nome: completo.nome, setor: completo.setor, subsetor: completo.subsetor || null, foto: completo.foto || null,
+        porPeso: !!base.porPeso, precoUnitario: de("precoUnitario"), tamanho: de("tamanho"), unidadeMedida: de("unidadeMedida"), categoriaGiro: de("categoriaGiro"), politicaTroca: de("politicaTroca"), codigoBaseBalanca: de("codigoBaseBalanca") };
+      setCatalog((prev) => ({ ...prev, [chave]: entrada }));
+      gravarCatalogo(chave, entrada);
+    }
+    saveAlertItem(editingItemId ? dados : { ...dados, porPeso: false, lote: null, semLote: true, local: "loja", observacoes: "", emPromocao: false, precoPromocional: null, notificado10d: true }, completo); // notificado10d: quem acabou de lançar não recebe push do próprio lançamento; os avisos seguem nos dias escolhidos
+  }
+
+  function saveAlertItem(dados, produto = draftProduct) {
     if (dados.somarAoLoteId) {
       const orig = items.find((it) => it.id === dados.somarAoLoteId);
       if (!orig) { showToast("Lote não encontrado.", "erro"); return; }
@@ -1114,7 +1138,7 @@ function AppInner() {
     }
     if (editingItemId) {
       const original = items.find((it) => it.id === editingItemId);
-      const novoItem = { ...original, ...draftProduct, ...dados, ...(((dados.validade ?? draftProduct.validade ?? original.validade) === original.validade) ? { pedidoTipo: original.pedidoTipo || null, pedidoCampanha: original.pedidoCampanha || null, pedidoValor: original.pedidoValor ?? null, pedidoEm: original.pedidoEm || null, pedidoPor: original.pedidoPor || null } : { pedidoTipo: null, pedidoCampanha: null, pedidoValor: null, pedidoEm: null, pedidoPor: null }), atualizadoPor: usuario || null };
+      const novoItem = { ...original, ...produto, ...dados, ...(((dados.validade ?? produto.validade ?? original.validade) === original.validade) ? { pedidoTipo: original.pedidoTipo || null, pedidoCampanha: original.pedidoCampanha || null, pedidoValor: original.pedidoValor ?? null, pedidoEm: original.pedidoEm || null, pedidoPor: original.pedidoPor || null } : { pedidoTipo: null, pedidoCampanha: null, pedidoValor: null, pedidoEm: null, pedidoPor: null }), atualizadoPor: usuario || null };
       setItems((prev) => prev.map((it) => (it.id === editingItemId ? novoItem : it)));
       gravarProduto(novoItem);
       logAuditoria(usuario, "editou produto", novoItem.nome, novoItem.barcode);
@@ -1127,7 +1151,7 @@ function AppInner() {
       showToast("Alerta atualizado.");
       notificarSeNecessarioAgora(novoItem);
     } else {
-      const novo = { id: `${pendingBarcode}-${Date.now()}`, barcode: pendingBarcode, ...draftProduct, ...dados, criadoEm: new Date().toISOString(), cadastradoPor: usuario || null, lancadoPorId: idDoUsuario };
+      const novo = { id: `${pendingBarcode}-${Date.now()}`, barcode: pendingBarcode, ...produto, ...dados, criadoEm: new Date().toISOString(), cadastradoPor: usuario || null, lancadoPorId: idDoUsuario };
       setItems((prev) => [...prev, novo]);
       gravarProduto(novo);
       logAuditoria(usuario, "cadastrou produto", novo.nome, novo.barcode);
@@ -1189,7 +1213,7 @@ function AppInner() {
     setEditingItemId(null);
     setPendingBarcode(null);
     setDraftProduct({ nome: "", setor: setorPreDefinido || "", foto: null });
-    setIntencaoFluxo("cadastro");
+    setIntencaoFluxo(MODO_SIMPLES ? "validade" : "cadastro");
     setFlow("scan");
   }
 
@@ -1209,7 +1233,8 @@ function AppInner() {
     logAuditoria(usuario, "criou subsetor", `${setor} → ${limpo}`);
   }
 
-  function startEdit(item) {
+  function startEdit(itemTela) {
+    const item = itemReal(itemTela);
     setDetalheItem(null);
     setEditingItemId(item.id);
     setPendingBarcode(item.barcode);
@@ -1227,13 +1252,14 @@ function AppInner() {
     setFlow("confirm");
   }
 
-  function duplicarItem(item) {
+  function duplicarItem(itemTela) {
+    const item = itemReal(itemTela);
     setDetalheItem(null);
     setEditingItemId(null);
     setPendingBarcode(item.barcode);
     const { id: _idAntigo, lancadoPorId: _lp, cadastradoPor: _cp, atualizadoPor: _ap, criadoEm: _ce, pedidoTipo: _pt, pedidoCampanha: _pc, pedidoValor: _pv, pedidoEm: _pe, pedidoPor: _pp, ...copia } = item;
     setDraftProduct({ ...copia });
-    setFlow("expiry");
+    setFlow(MODO_SIMPLES ? "confirm" : "expiry");
   }
 
   // Item: lançar validade de um produto que já estava cadastrado no catálogo (sem validade ainda) —
@@ -1247,7 +1273,8 @@ function AppInner() {
   }
 
   // Baixa é SEMPRE do lote inteiro (decisão do dono, 2026-11-13): não existe baixa parcial
-  function darBaixa(item, motivo) {
+  function darBaixa(itemTela, motivo) {
+    const item = itemReal(itemTela);
     setDetalheItem(null);
     const st = getStatus(item);
     const quantidadeFinal = item.quantidade;
@@ -1375,7 +1402,7 @@ function AppInner() {
       texto = `${item.nome}\nSetor: ${item.setor}${interno ? "" : `\nCódigo: ${item.barcode}`}${temVal ? `\nValidade: ${formatarData(item.validade)} (${st.label})` : ""}${textoLote(item) ? `\nLote: ${textoLote(item)}` : ""}${item.pedidoTipo ? `\nCampanha: ${item.pedidoTipo === "preco_direto" ? "preço direto" : "promoção"}${item.pedidoCampanha ? ` nº ${item.pedidoCampanha}` : ""}${item.pedidoValor != null ? ` · R$ ${Number(item.pedidoValor).toFixed(2).replace(".", ",")} (sugestão)` : ""}` : ""}\nGerado em ${geradoEm}`;
       const fmtVal = (v) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? formatarData(v) : "Sem validade");
       const corNivel = (nivel) => ({ expired: "#B3141A", alert: "#E31E24", warning: "#E8A317", none: "#6B7C93" }[nivel] || "#1F9D55");
-      const mesmoCodigo = item.barcode ? (items || []).filter((x) => x.barcode === item.barcode) : [];
+      const mesmoCodigo = item.barcode ? (items || []).filter((x) => x.barcode === item.barcode).map(verSimples) : [];
       const todos = (mesmoCodigo.some((x) => String(x.id) === String(item.id)) ? mesmoCodigo : [item, ...mesmoCodigo]).sort((a, b) => String(a.validade || "9999").localeCompare(String(b.validade || "9999")));
       const mostrados = todos.length > 6 ? [...todos.filter((x) => String(x.id) !== String(item.id)).slice(0, 5), item].sort((a, b) => String(a.validade || "9999").localeCompare(String(b.validade || "9999"))) : todos;
       const lotes = mostrados.map((x) => {
@@ -1582,7 +1609,12 @@ function AppInner() {
 
       <main className={`${larguraMain} mx-auto ${flow === "scan" ? "pb-2" : "pb-32"} lg:pb-10 lg:px-6`}>
         {flow === "scan" && <ScanView T={T} onDetected={handleBarcodeCaptured} onCancel={resetFlow} encaixar />}
-        {flow === "confirm" && (
+        {MODO_SIMPLES && flow === "confirm" && (
+          <LancamentoSimples key={`${pendingBarcode}|${editingItemId || ""}`} T={T} barcode={pendingBarcode} product={draftProduct} items={items}
+            conhecido={!!catalog[chaveCatalogo(pendingBarcode, draftProduct)]} editing={editingItemId ? items.find((i) => i.id === editingItemId) : null}
+            onCancel={resetFlow} onSave={salvarLancamentoSimples} />
+        )}
+        {!MODO_SIMPLES && flow === "confirm" && (
           <ConfirmProductView T={T} barcode={pendingBarcode} initial={draftProduct} wasKnown={!!catalog[chaveCatalogo(pendingBarcode, draftProduct)]}
             nomesExistentes={nomesExistentesCatalogo}
             onCancel={resetFlow} onContinue={confirmProductAndContinue} onSalvarSemValidade={salvarCadastroSemValidade}
@@ -1607,11 +1639,11 @@ function AppInner() {
         {flow === "prevencao" && ehEncarregado && <PrevencaoPerdasView T={T} perfil={perfil} lojaAtiva={lojaAtiva} catalog={catalog} showToast={showToast} onCriarRonda={abrirRondaInteligente} ScanView={ScanView} />}
         {flow === "assistente" && ehEncarregado && <AssistenteIAView T={T} perfil={perfil} lojaAtiva={lojaAtiva} showToast={showToast} onCriarRonda={abrirRondaInteligente} />}
 
-        {flow === null && tab === "home" && telaLarga && (
+        {!MODO_SIMPLES && flow === null && tab === "home" && telaLarga && (
           <DashboardView T={T} items={itemsInicio} historico={historico} rondas={rondas} auditoria={ehEncarregado ? auditoria : []} nome={perfil?.nome} lojaNumero={lojaAtiva?.numero_loja}
             onOpenDetail={setDetalheItem} onTab={(t) => { setSetorAtivo(null); setTab(t); }} onFlow={(f) => setFlow(!ehEncarregado && ["auditoria", "torre", "relatorios", "historico"].includes(f) ? null : f)} />
         )}
-        {flow === null && tab === "produtos" && telaLarga && (
+        {flow === null && (tab === "produtos" || (MODO_SIMPLES && tab === "home")) && telaLarga && (
           <ProdutosDashboard T={T} items={itemsInicio} historico={historico} search={search} setSearch={setSearch}
             filtroSetor={filtroSetor} setFiltroSetor={setFiltroSetor} ordenarPor={ordenarPor} setOrdenarPor={setOrdenarPor}
             onOpenDetail={setDetalheItem} onVerPrioridades={() => setFlow("prioridade")} />
@@ -1628,6 +1660,7 @@ function AppInner() {
             dark={dark} onTema={() => setPrefs((p) => ({ ...p, tema: dark ? "claro" : "escuro" }))}
             atualizacaoPendente={!!novaVersao && !mostrarBannerVersao} onAtualizacao={() => setVersaoDispensada(null)} />
         )}
+        {MODO_SIMPLES && flow === null && tab === "registro" && <RegistroValidadeView T={T} items={items} nomeUsuario={perfil?.nome} showToast={showToast} />}
         {flow === null && tab === "setores" && !setorAtivo && (
           <SetoresView T={T} items={items} catalog={catalog} rondas={rondas}
             onOpenDetail={setDetalheItem} onLancarValidade={ehDesktop ? null : lancarValidadeDoCadastro} onAbrirSetor={setSetorAtivo} />
@@ -1671,17 +1704,17 @@ function AppInner() {
         )}
       </main>
 
-      {detalheItem && (
-        <ProductDetailModal key={detalheItem.id} T={T} item={items.find((i) => i.id === detalheItem.id) || detalheItem}
-          outrosLotes={items.filter((i) => i.barcode === detalheItem.barcode && i.setor === detalheItem.setor && i.id !== detalheItem.id)}
+      {detalhe && (
+        <ProductDetailModal key={detalhe.id} T={T} item={verSimples(detalhe)}
+          outrosLotes={items.filter((i) => i.barcode === detalhe.barcode && i.setor === detalhe.setor && i.id !== detalhe.id).map(verSimples)}
           onTrocarLote={setDetalheItem}
           onClose={() => setDetalheItem(null)}
-          onEdit={ehDesktop || detalheItem.pedidoTipo || !podeEditarProduto(detalheItem) ? null : startEdit} onDuplicate={ehDesktop || !podeEditarProduto(detalheItem) ? null : duplicarItem}
-          onBaixa={podeGerirProduto(detalheItem) ? darBaixa : null} onShare={compartilharItem}
-          onAplicarPromocao={podeGerirProduto(detalheItem) && !detalheItem.pedidoTipo ? aplicarPromocao : null} onPedido={nivelUsuario <= 5 && podeGerirProduto(detalheItem) ? registrarPedido : null} onPedidoLotes={nivelUsuario <= 5 && podeGerirProduto(detalheItem) ? registrarPedidoLotes : null} lotesParaPedido={nivelUsuario <= 5 && podeGerirProduto(detalheItem) ? items.filter((i) => i.barcode === detalheItem.barcode && i.setor === detalheItem.setor && i.id !== detalheItem.id && !i.pedidoTipo && !!i.validade && getStatus(i).level !== "expired" && podeGerirProduto(i)).sort((a, b) => String(a.validade).localeCompare(String(b.validade))).slice(0, 10) : []} podeGerirPedido={podeGerirProduto(detalheItem)} onExcluir={podeGerirProduto(detalheItem) && !detalheItem.pedidoTipo ? excluirProduto : null} />
+          onEdit={ehDesktop || detalhe.pedidoTipo || !podeEditarProduto(detalhe) ? null : startEdit} onDuplicate={ehDesktop || !podeEditarProduto(detalhe) ? null : duplicarItem}
+          onBaixa={podeGerirProduto(detalhe) ? darBaixa : null} onShare={compartilharItem}
+          onAplicarPromocao={!MODO_SIMPLES && podeGerirProduto(detalhe) && !detalhe.pedidoTipo ? aplicarPromocao : null} onPedido={!MODO_SIMPLES && nivelUsuario <= 5 && podeGerirProduto(detalhe) ? registrarPedido : null} onPedidoLotes={nivelUsuario <= 5 && podeGerirProduto(detalhe) ? registrarPedidoLotes : null} lotesParaPedido={nivelUsuario <= 5 && podeGerirProduto(detalhe) ? items.filter((i) => i.barcode === detalhe.barcode && i.setor === detalhe.setor && i.id !== detalhe.id && !i.pedidoTipo && !!i.validade && getStatus(i).level !== "expired" && podeGerirProduto(i)).sort((a, b) => String(a.validade).localeCompare(String(b.validade))).slice(0, 10) : []} podeGerirPedido={podeGerirProduto(detalhe)} onExcluir={podeGerirProduto(detalhe) && !detalhe.pedidoTipo ? excluirProduto : null} />
       )}
 
-      {perfil?.id && <RondaAvisosHost T={T} usuarioId={perfil.id} showToast={showToast} onIrParaRondas={() => { setFlow(null); setSetorAtivo(null); setTab("rondas"); }} />}
+      {!MODO_SIMPLES && perfil?.id && <RondaAvisosHost T={T} usuarioId={perfil.id} showToast={showToast} onIrParaRondas={() => { setFlow(null); setSetorAtivo(null); setTab("rondas"); }} />}
 
 
       {escolhaAberta && (
@@ -1712,7 +1745,7 @@ function AppInner() {
         </div>
       )}
 
-      {showBottomNav && !ehDesktop && (tab === "home" || tab === "setores") && (
+      {!MODO_SIMPLES && showBottomNav && !ehDesktop && (tab === "home" || tab === "setores") && (
         <motion.button initial={{ scale: 0 }} animate={{ scale: 1 }} whileTap={{ scale: 0.9 }} transition={{ type: "spring", stiffness: 500, damping: 28 }}
           onClick={() => setVozAberta(true)} aria-label="Cadastrar por voz"
           style={{ background: T.card, color: RED_DARK, borderColor: T.border }}

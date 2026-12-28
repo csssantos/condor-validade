@@ -76,7 +76,7 @@ function Pilula({ rotulo, valor, cor, atraso }) {
 }
 
 export function PalcoInicio({
-  logo, nome, loja, valorNum, formatarMoeda, vencidos, alerta, total, emergencia, onEmergencia, notifOk, onNotif, dark, onTema, atualizacaoPendente, onAtualizacao,
+  simples, logo, nome, loja, valorNum, formatarMoeda, vencidos, alerta, total, emergencia, onEmergencia, notifOk, onNotif, dark, onTema, atualizacaoPendente, onAtualizacao,
 }) {
   const reduzir = useReducedMotion();
   const conteudoRef = useRef(null);
@@ -103,7 +103,7 @@ export function PalcoInicio({
     return () => { rolagem.removeEventListener("scroll", aoRolar); if (quadro) cancelAnimationFrame(quadro); el.style.transform = ""; el.style.opacity = ""; el.style.pointerEvents = ""; el.inert = false; el.removeAttribute("aria-hidden"); };
   }, [reduzir]);
   const ok = Math.max(0, total - vencidos - alerta);
-  const valor = useContagem(valorNum, 1100);
+  const valor = useContagem(simples ? vencidos + alerta : valorNum, 1100);
   const primeiroNome = String(nome || "").trim().split(/\s+/)[0];
   const hojeTxt = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
   const hoje = hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1);
@@ -114,7 +114,7 @@ export function PalcoInicio({
   const recado = emergencia ? "Emergência: só o que vence em até 2 dias"
     : vencidos > 0 ? (vencidos > 1 ? `${vencidos} vencidos pedem ação agora` : "1 vencido pede ação agora")
     : alerta > 0 ? `${alerta} perto de vencer`
-    : total > 0 ? "Tudo sob controle" : "Nenhum produto monitorado ainda";
+    : total > 0 ? "Tudo sob controle" : simples ? "Bipe o primeiro produto" : "Nenhum produto monitorado ainda";
   const BotaoVidro = ({ onClick, label, children, ativo }) => (
     <motion.button type="button" onClick={onClick} aria-label={label} aria-pressed={ativo} whileTap={{ scale: 0.88 }}
       style={ativo ? { background: "#fff", color: VERM, border: "1px solid #fff" } : VIDRO} className="h-10 w-10 rounded-full flex items-center justify-center text-white shrink-0">{children}</motion.button>
@@ -145,7 +145,7 @@ export function PalcoInicio({
                 <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3"><span className="absolute inline-flex h-full w-full rounded-full animate-ping" style={{ background: VERM, opacity: 0.6 }} /><span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white" style={{ background: VERM }} /></span>
               </motion.button>
             )}
-            <BotaoVidro onClick={onEmergencia} label={emergencia ? "Sair do modo emergência" : "Modo emergência"} ativo={emergencia}><AlertTriangle size={17} /></BotaoVidro>
+            {!simples && <BotaoVidro onClick={onEmergencia} label={emergencia ? "Sair do modo emergência" : "Modo emergência"} ativo={emergencia}><AlertTriangle size={17} /></BotaoVidro>}
             <BotaoVidro onClick={onNotif} label="Notificações">{notifOk ? <Bell size={17} /> : <BellOff size={17} />}</BotaoVidro>
           </div>
         </div>
@@ -159,8 +159,8 @@ export function PalcoInicio({
         {/* anel de status com o valor em risco no centro */}
         <div className="mt-3">
           <Anel vencidos={vencidos} alerta={alerta} ok={ok} total={total}>
-            <p className="text-[0.6562rem] font-bold uppercase tracking-[.14em] text-white/70">{emergencia ? "Risco imediato" : "Valor em risco"}</p>
-            <p className="font-extrabold leading-tight tabular-nums mt-0.5 whitespace-nowrap" style={{ fontSize: tamanhoValor }}>{textoValor}</p>
+            <p className="text-[0.6562rem] font-bold uppercase tracking-[.14em] text-white/70">{simples ? "Pedem atenção" : emergencia ? "Risco imediato" : "Valor em risco"}</p>
+            <p className="font-extrabold leading-tight tabular-nums mt-0.5 whitespace-nowrap" style={{ fontSize: simples ? 58 : tamanhoValor }}>{simples ? Math.round(valor) : textoValor}</p>
             <p className="text-[0.7188rem] font-semibold mt-1 text-white/85 flex items-center justify-center gap-1.5 leading-snug">
               {atencao === 0 && total > 0 && !emergencia && <CheckCircle2 size={13} color={VERDE} />}{recado}
             </p>

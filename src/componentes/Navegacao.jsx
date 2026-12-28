@@ -1,9 +1,9 @@
 // Parte do App (separado de App.jsx em 2026-11-05). Mudanças de comportamento: ver CLAUDE.md.
 import { useReducedMotion, motion } from "framer-motion";
-import { HomeIcon, Squares2X2Icon, ClockIcon, Cog6ToothIcon, CameraIcon } from "@heroicons/react/24/outline";
-import { HomeIcon as HomeIconSolid, Squares2X2Icon as Squares2X2IconSolid, ClockIcon as ClockIconSolid, Cog6ToothIcon as Cog6ToothIconSolid } from "@heroicons/react/24/solid";
+import { HomeIcon, Squares2X2Icon, ClockIcon, Cog6ToothIcon, CameraIcon, FolderIcon } from "@heroicons/react/24/outline";
+import { HomeIcon as HomeIconSolid, Squares2X2Icon as Squares2X2IconSolid, ClockIcon as ClockIconSolid, Cog6ToothIcon as Cog6ToothIconSolid, FolderIcon as FolderIconSolid } from "@heroicons/react/24/solid";
 import { LayoutDashboard, Package, LayoutGrid, ShieldCheck, Flame, Radar, FileText, History, ListChecks, Sparkles, Ticket, Building2, Wrench, KeyRound, Palette, Bell, Megaphone, Barcode, Info, LogOut, Inbox } from "lucide-react";
-import { BLUE, RED, RED_DARK, RED_SOFT } from "../lib/constantes";
+import { BLUE, MODO_SIMPLES, RED, RED_DARK, RED_SOFT } from "../lib/constantes";
 import { LogoBipi } from "./LogoBipi";
 
 function BottomNav({ T, tab, setTab, alertCount, onScan }) {
@@ -11,10 +11,10 @@ function BottomNav({ T, tab, setTab, alertCount, onScan }) {
   const escuro = T.bg === "#0B1220";
   const ESQUERDA = [
     { id: "home", label: "Início", Icon: HomeIcon, IconSolid: HomeIconSolid, badge: alertCount },
-    { id: "setores", label: "Setores", Icon: Squares2X2Icon, IconSolid: Squares2X2IconSolid },
+    MODO_SIMPLES ? { id: "registro", label: "Registro", Icon: FolderIcon, IconSolid: FolderIconSolid } : { id: "setores", label: "Setores", Icon: Squares2X2Icon, IconSolid: Squares2X2IconSolid },
   ];
   const DIREITA = [
-    { id: "rondas", label: "Rondas", Icon: ClockIcon, IconSolid: ClockIconSolid },
+    ...(MODO_SIMPLES ? [] : [{ id: "rondas", label: "Rondas", Icon: ClockIcon, IconSolid: ClockIconSolid }]),
     { id: "ajustes", label: "Mais", Icon: Cog6ToothIcon, IconSolid: Cog6ToothIconSolid },
   ];
   // função comum (não componente): o botão não é recriado a cada render, então a bolha ativa desliza de verdade
@@ -43,7 +43,7 @@ function BottomNav({ T, tab, setTab, alertCount, onScan }) {
           background: escuro ? "rgba(21,31,48,.88)" : "rgba(255,255,255,.9)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)",
           border: `1px solid ${escuro ? "rgba(255,255,255,.1)" : "rgba(15,40,80,.08)"}`, boxShadow: "0 18px 40px -12px rgba(5,20,50,.38), 0 2px 6px rgba(5,20,50,.08)",
         }}>
-        {ESQUERDA.map(navBtn)}
+        <div className="flex self-stretch" style={{ flex: 2 }}>{ESQUERDA.map(navBtn)}</div>
         <div className="flex-1 flex justify-center">
           <div className="relative -mt-9">
             {!reduzir && <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ border: `2px solid ${RED}` }} animate={{ scale: [1, 1.55], opacity: [0.55, 0] }} transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }} />}
@@ -54,7 +54,7 @@ function BottomNav({ T, tab, setTab, alertCount, onScan }) {
             </motion.button>
           </div>
         </div>
-        {DIREITA.map(navBtn)}
+        <div className="flex self-stretch" style={{ flex: 2 }}>{DIREITA.map(navBtn)}</div>
       </motion.div>
     </nav>
   );
@@ -63,7 +63,17 @@ function BottomNav({ T, tab, setTab, alertCount, onScan }) {
 // ============ Menu lateral (computador) — categorias, tudo do "Mais" mora aqui ============
 function SideNav({ T, tab, flow, alertCount, nome, cargo, lojaNumero, flags, onTab, onFlow, onScan, onSair }) {
   const { podeVerValores, ehEncarregado, ehCorporativo, ehDev } = flags;
-  const grupos = [
+  const grupos = (MODO_SIMPLES ? [
+    { titulo: "Validade", itens: [{ tab: "home", label: "Produtos", Icon: Package, badge: alertCount }, { tab: "registro", label: "Registro de validade", Icon: FileText }, ...(ehEncarregado ? [{ flow: "historico", label: "Histórico de baixas", Icon: History }] : [])] },
+    { titulo: "Gestão", itens: [
+      ...(ehEncarregado ? [{ tab: "cfg-aprovacoes", label: "Aprovar produtos novos", Icon: Inbox }, { flow: "convites", label: "Convites de promotor", Icon: Ticket }] : []),
+      ...(ehDev ? [{ flow: "gestao", label: "Gestão do aplicativo", Icon: Wrench }, { tab: "cfg-lgpd", label: "Pedidos LGPD", Icon: ShieldCheck }] : []),
+    ] },
+    { titulo: "Configurações", itens: [
+      { tab: "cfg-conta", label: "Conta", Icon: KeyRound }, { tab: "cfg-aparencia", label: "Aparência", Icon: Palette }, { tab: "cfg-notificacoes", label: "Notificações e som", Icon: Bell },
+      { tab: "cfg-privacidade", label: "Privacidade e termos", Icon: ShieldCheck }, { tab: "cfg-sobre", label: "Sobre o app", Icon: Info },
+    ] },
+  ] : [
     { titulo: "Visão geral", itens: [
       { tab: "home", label: "Dashboard", Icon: LayoutDashboard, badge: alertCount },
       { tab: "produtos", label: "Produtos monitorados", Icon: Package },
@@ -104,7 +114,7 @@ function SideNav({ T, tab, flow, alertCount, nome, cargo, lojaNumero, flags, onT
       { tab: "cfg-privacidade", label: "Privacidade e termos", Icon: ShieldCheck },
       { tab: "cfg-sobre", label: "Sobre o app", Icon: Info },
     ] },
-  ].filter((g) => g.itens.length > 0);
+  ]).filter((g) => g.itens.length > 0);
 
   const iniciais = (nome || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
   return (

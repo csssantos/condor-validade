@@ -10,6 +10,14 @@ import { BLUE, BLUE_DARK, BLUE_SOFT, RED_DARK, RED_SOFT } from "../lib/constante
 //  - ate: nível máximo do cargo que vê o item (7 = todos, 5 = encarregado e acima, 4 = gerência e acima, 2 = regional e dev, 1 = só dev)
 // Quem tem cargo abaixo do exigido não vê o item; quem tem cargo igual ou acima vê, com a etiqueta do público.
 const NOVIDADES = [
+  { id: "2026-12-28-simples", data: "28/12/2026", itens: [
+    { tipo: "melhorado", ate: 7, texto: "App simplificado: bipou, abre uma tela só com foto, nome, validade e quantidade. O setor é sempre OPLS." },
+    { tipo: "adicionado", ate: 7, texto: "Nova pasta Registro: os lançamentos saem na folha Registro de Validade de Produtos, em PDF, com vencido ou a vencer já marcado." },
+    { tipo: "melhorado", ate: 7, texto: "Só dá para lançar o que vence em até 10 dias ou já venceu. O app avisa antes de vencer." },
+    { tipo: "removido", ate: 7, texto: "Por enquanto ficam desligados: preço, gramagem, lote, campanha, rondas, voz, relatórios e análises. Nada foi apagado: volta quando for religado." },
+    { tipo: "melhorado", ate: 7, texto: "Recomeço do zero: os lançamentos antigos saíram da tela e ficaram guardados. Agora o foco é nos perecíveis." },
+    { tipo: "melhorado", ate: 7, texto: "No Telegram, o Bipi só pergunta o produto, a validade e a quantidade." },
+  ] },
   { id: "2026-11-18-acessibilidade", data: "18/11/2026", itens: [
     { tipo: "adicionado", ate: 7, texto: "Novo ajuste em Mais → Aparência: Tamanho das letras (Normal, Grande e Muito grande). Normal é o tamanho padrão do app." },
     { tipo: "melhorado", ate: 7, texto: "Letras pequenas ficaram maiores e mais fáceis de ler, o texto cinza ficou mais escuro para dar mais contraste e agora dá para dar zoom na tela com os dedos." },
